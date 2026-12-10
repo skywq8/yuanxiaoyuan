@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教育平台三端融合方案 v3.1 · 用户端=元小 / 管理端=yudao / 后端=ruoyi-vue-pro（2026-11-23）</title>
+<style>
+  :root{--ink:#1f2430;--sub:#5a6472;--line:#e4e8ef;--bg:#f7f8fa;--blue:#2563eb;--blue-bg:#eff6ff;
+    --green:#15803d;--green-bg:#f0fdf4;--red:#b91c1c;--red-bg:#fef2f2;--amber:#b45309;--amber-bg:#fffbeb;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);background:var(--bg);line-height:1.75;font-size:15px;}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 28px 80px;}
+  header.hero{background:linear-gradient(135deg,#0f766e,#0891b2 55%,#22d3ee);color:#fff;border-radius:14px;padding:36px 40px;margin-bottom:28px;}
+  header.hero h1{margin:0 0 10px;font-size:25px;}
+  header.hero p{margin:4px 0;opacity:.93;font-size:14px;}
+  h2{font-size:20px;margin:44px 0 14px;padding-left:12px;border-left:4px solid #0891b2;}
+  h3{font-size:16px;margin:26px 0 10px;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin:14px 0;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0;background:#fff;}
+  th{background:#f1f5f9;text-align:left;padding:9px 12px;border:1px solid var(--line);white-space:nowrap;}
+  td{padding:9px 12px;border:1px solid var(--line);vertical-align:top;}
+  tr:nth-child(even) td{background:#fafbfc;}
+  code{background:#eef2f7;padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px;}
+  .path{font-family:Consolas,monospace;font-size:12px;color:var(--sub);word-break:break-all;}
+  .tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:600;margin-right:6px;white-space:nowrap;}
+  .t-green{background:var(--green-bg);color:var(--green);border:1px solid #bbf7d0;}
+  .t-red{background:var(--red-bg);color:var(--red);border:1px solid #fecaca;}
+  .t-amber{background:var(--amber-bg);color:var(--amber);border:1px solid #fde68a;}
+  .t-blue{background:var(--blue-bg);color:var(--blue);border:1px solid #bfdbfe;}
+  .kbox{background:#f8fafc;border:1px dashed var(--line);border-radius:8px;padding:12px 16px;margin:12px 0;font-size:14px;}
+  .kbox b{color:#0891b2;}
+  pre{background:#0f172a;color:#e2e8f0;padding:16px 18px;border-radius:8px;overflow-x:auto;font-size:12.5px;line-height:1.6;font-family:Consolas,monospace;}
+  ul{margin:6px 0;padding-left:22px;} li{margin:4px 0;}
+  .small{font-size:12.5px;color:var(--sub);}
+  .foot{margin-top:48px;text-align:center;color:var(--sub);font-size:12px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>教育平台三端融合方案 v3.1 · 用户端 = 元小</h1>
+  <p>用户端：元小 YuanXiaoYuan（yuan-active，扩展为学生端宿主 + 统一认证网关）｜管理端：yudao-ui-admin-vue3｜后端：ruoyi-vue-pro（master-jdk17）</p>
+  <p>本方案是对《v3 批改与融合评审报告》§6.3 的修订：按你的决策，学生端不再独立另建一套游离页面，而是"长在元小身上"。</p>
+  <p class="small" style="opacity:.85">2026-11-23 21:22 · 截止 12/30（38 天 / 28 个工作日）· 与 v3 / 评审报告冲突处以本方案为准</p>
+</header>
+
+<!-- ============ 一、定位 ============ -->
+<h2>一、先校准定位：元新融合的"正确姿势"</h2>
+
+<div class="kbox">
+  直接拿元小<b>当</b>用户端是不成立的（它没有页面体系、认证是本机单用户 token、跑在你机器上）——但把它<b>升级</b>成用户端的"宿主 + 网关"完全成立，而且这是比"独立 H5"更有价值的融合：
+</div>
+
+<table>
+  <tr><th>角色</th><th>原评审报告立场</th><th style="width:120px">v3.1 修订</th><th>理由</th></tr>
+  <tr><td>学生页面体系（登录/助教/小测/掌握度）</td><td>独立新建 Vue3 H5，与元小无关</td><td><span class="tag t-blue">仍需新建</span></td><td>页面本身省不掉（元小没有前端可复用），但<b>工程落在元小仓库里</b>（yuan-active/edu-web/），由元小的服务器托管——从此它是元小的"教育翼"</td></tr>
+  <tr><td>登录入口</td><td>Excel 导入账号 + 密码登录</td><td><span class="tag t-green">元小增值：统一认证一键登录</span></td><td>元小最硬的资产（统一认证自动化登录 + OCR 验证码）终于有了正经用途：学生用校园统一认证账号一键进教育平台。密码登录同时保留作兜底</td></tr>
+  <tr><td>请求通道</td><td>学生 H5 直连 Java 48080</td><td><span class="tag t-green">元小网关代理</span></td><td>所有 <code>/edu/**</code> 请求经元小同源反代到 48080，浏览器侧无 CORS、无跨域配置，SSE 代理转发一条 <code>http-proxy</code> 配置搞定</td></tr>
+  <tr><td>业务逻辑（RAG/额度/学情）</td><td colspan="3" style="text-align:center"><b>100% 在 Java 后端，一行都不进元小</b>——元小只做"门"，不做"店"（见第六节边界清单）</td></tr>
+</table>
+
+<div class="kbox"><b>一句话定位：</b>元小 = 校园侧的大门（统一认证登录 + 学生端托管 + 请求代理），Java 后端 = 全部业务，yudao 管理端 = 教师的办公室。"校园双翼"叙事从"两个项目互相背书"升级为"<b>物理上连成一体</b>"——评委看得到。</div>
+
+<!-- ============ 二、架构 ============ -->
+<h2>二、三端融合架构</h2>
+
+<pre>┌─ 学生（手机/PC 浏览器）──────────────────────────────────────────┐
+│  元小 edu-web 学生端（Vue3 H5，4 个页面）                          │
+│  登录(统一认证/密码双Tab) · AI助教(SSE) · 当堂小测 · 我的掌握度     │
+└───────────────┬──────────────────────────────────────────────────┘
+                │ http://&lt;局域网IP&gt;:8898（同源，无 CORS）
+┌───────────────▼──────────────────────────────────────────────────┐
+│  元小 edu-gateway（Node 22，yuan-active/edu-gateway.mjs）8898      │
+│  ① 静态托管 edu-web/dist                                          │
+│  ② /edu/**  → 反代 http://localhost:48080/admin-api/edu/**        │
+│  ③ /sso/login → 统一认证自动化登录(复用现有能力, 密码内存透传不落盘) │
+└───────────────┬──────────────────────────────────────────────────┘
+                │ localhost:48080/admin-api
+┌───────────────▼──────────────────────────────────────────────────┐
+│  ruoyi-vue-pro (Boot 3.4.5 / JDK 17)                              │
+│  yudao-module-edu：课程/资料/RAG(EduVectorStore)/教案/小测/学情/额度│
+│  新增：POST /edu/auth/sso-exchange（元小断言 → 教育平台 JWT）       │
+└──────┬──────────────────┬──────────────────┬──────────────────────┘
+   MySQL 5.7          data/vector/*.bin       Redis 3.2 / DashScope
+┌───────────────────────────────────────────────────────────────────┐
+│  yudao-ui-admin-vue3（教师/管理员，走 48080/admin-api，与本方案无关地复用）│
+└───────────────────────────────────────────────────────────────────┘</pre>
+
+<div class="kbox small">部署拓扑：全部同机。Java(48080) + 元小网关(8898) + MySQL(3306) + Redis 都注册为 Windows 服务（元小现成的 watchdog / WinSW 经验直接用）。班级内学生访问 <code>http://&lt;教师机局域网IP&gt;:8898</code>。</div>
+
+<!-- ============ 三、登录双通道 ============ -->
+<h2>三、登录双通道设计（元小的增值核心）</h2>
+
+<h3>3.1 通道 A：统一认证一键登录（元小专属能力，答辩亮点）</h3>
+<pre>学生输入校园统一认证账号/密码（页面提示：仅用于本次登录验证，不存储）
+   │ POST http://…:8898/sso/login {account, password}
+   ▼
+元小 edu-gateway：复用现有统一认证自动化登录（含 OCR 验证码流程）
+   │ 成功 → 取回真实学号/姓名，立即丢弃密码（仅内存，不写任何文件/日志）
+   │ POST localhost:48080/admin-api/edu/auth/sso-exchange
+   │   请求体：{timestamp, nonce, studentNo, name, sign=SHA256(secret+timestamp+nonce+studentNo)}
+   ▼
+yudao-module-edu SsoExchangeController：
+   ① 校验共享密钥 sign + timestamp（±60s 防重放，nonce 进 Redis 去重）
+   ② 按 studentNo 查 system_users → 无则自动建号（STUDENT 角色 + 班级归属）
+   ③ 签发教育平台 JWT（30min access）
+   ▼
+edu-web 收到 JWT 存 localStorage → 之后所有 /edu/** 请求带 Authorization，经元小反代直达 Java</pre>
+
+<h3>3.2 通道 B：密码登录（兜底，必须同时存在）</h3>
+<ul>
+  <li>Excel 导入的学号 + 初始密码（学号后 6 位 + 首登强制改密）走 yudao 现成 <code>/admin-api/system/auth/login</code>，前端第二个 Tab。</li>
+  <li><b>为什么必须有它</b>：统一认证自动化在"50 人同时登录 + 现场网络波动"下不可能 100% 成功（OCR 失败、认证系统限流都是现实）。兜底通道保证灰度三天和演示现场不因 SSO 翻车而中断。</li>
+</ul>
+
+<div class="kbox"><b>安全红线（写进代码注释和 README）：</b>① 学生密码只在元小网关内存中存在，从不落盘、不进日志；② 共享密钥 <code>edu.sso.secret</code> 放 application-local.yaml + .gitignore；③ sso-exchange 仅允许来自 localhost 的请求（元小与 Java 同机，天然隔离公网直调）；④ 通道 A 上限 5 次/分钟/IP 防爆破。</div>
+
+<!-- ============ 四、各端改动清单 ============ -->
+<h2>四、各端改动清单</h2>
+
+<h3>4.1 ruoyi-vue-pro（yudao-module-edu）</h3>
+<table>
+  <tr><th>改动</th><th>说明</th><th>工作量</th></tr>
+  <tr><td><code>POST /admin-api/edu/auth/sso-exchange</code></td><td>签名校验（secret+timestamp+nonce）→ 查/建学生账号（system_users + STUDENT 角色 + edu_student_profile）→ 签发 JWT。复用 yudao 的 TokenService，不自造会话</td><td>0.5 天</td></tr>
+  <tr><td>学生接口组 <code>/admin-api/edu/student/**</code></td><td>chat（SSE）、quiz 提交、mastery/me、handoff——归属条件写进 SQL（v3 §10 原则不变）</td><td>含在 W3/W4 已排工作内</td></tr>
+  <tr><td>CORS / 代理</td><td><b>无需配置</b>：学生请求全部经元小同源反代，Java 只面对 localhost:8898 的转发</td><td>0</td></tr>
+</table>
+
+<h3>4.2 元小（yuan-active）</h3>
+<table>
+  <tr><th>改动</th><th>说明</th><th>工作量</th></tr>
+  <tr><td><code>edu-gateway.mjs</code>（新文件，不动现有 yxy-server.mjs）</td><td>① 静态托管 <code>edu-web/dist</code>；② <code>/edu/**</code> 反代 48080（Node 内置 <code>http.request</code> 即可，SSE 需透传 <code>Transfer-Encoding</code> 并关闭缓冲——这是唯一的坑，Day 1 先验证 SSE 反代连通再往下写）；③ <code>/sso/login</code> 调统一认证自动化</td><td>1 天</td></tr>
+  <tr><td>统一认证登录模块抽成可调用函数</td><td>现有抢报/登录脚本里的认证流程抽为 <code>campusAuth.login(account, password)</code>，供 <code>/sso/login</code> 调用；OCR 验证码复用 <code>ocr-server.py</code></td><td>0.5 天</td></tr>
+  <tr><td>服务化注册</td><td>edu-gateway 用元小现成的 WinSW/watchdog 模式注册开机自启，纳入 5 分钟巡检（<code>/sso/health</code> 返回统一认证可达性）</td><td>0.5 天</td></tr>
+  <tr><td>原抢报/监控功能</td><td><b>原样保留，互不影响</b>——独立进程、独立端口</td><td>0</td></tr>
+</table>
+
+<h3>4.3 学生端 edu-web（新建，落在 yuan-active/edu-web/）</h3>
+<table>
+  <tr><th>页面</th><th>调用的接口（经元小反代）</th><th>备注</th></tr>
+  <tr><td>登录页（双 Tab）</td><td>通道 A：<code>/sso/login</code>（元小）；通道 B：<code>/edu/auth/login</code> → 转发 yudao system 登录</td><td>统一认证 Tab 上放"校园账号一键登录"徽标——双翼融合的可视化</td></tr>
+  <tr><td>AI 助教</td><td><code>POST /edu/ai/chat</code> → <code>GET /edu/ai/chat/{taskId}/stream</code>（SSE）</td><td>SSE 封装抄管理端 fetch-event-source；底部固定"AI 生成，供参考"（v3 §11 合规）</td></tr>
+  <tr><td>当堂小测</td><td><code>GET /edu/quizzes/{id}</code> · <code>POST /edu/quizzes/{id}/submit</code></td><td>提交后跳掌握度页——演示第三幕的入口</td></tr>
+  <tr><td>我的掌握度</td><td><code>GET /edu/mastery/me</code></td><td>热力图只读自己（归属过滤在 SQL）</td></tr>
+</table>
+<div class="small">技术栈 Vue3 + Vite + Element Plus（与两端一致），构建产物 dist 由元小托管。工作量与原评审报告持平（2 天），只是"住址"搬进了元小。</div>
+
+<!-- ============ 五、边界 ============ -->
+<h2>五、融合边界清单：什么进元小，什么绝不进</h2>
+
+<table>
+  <tr><th style="width:50%">✅ 进元小（它擅长的）</th><th style="width:50%">❌ 绝不进元小（Java 的领地）</th></tr>
+  <tr><td>统一认证自动化登录（含 OCR 验证码）</td><td>RAG 检索 / 向量索引 / embedding</td></tr>
+  <tr><td>学生端静态页面托管 + /edu/** 反向代理</td><td>AI 调用、额度、限流、审计</td></tr>
+  <tr><td>SSE 连接的接入与转发</td><td>课程/资料/小测/学情任何业务读写</td></tr>
+  <tr><td>服务化注册、开机自启、5 分钟巡检</td><td>MySQL / Redis 访问（元小不装任何数据库客户端）</td></tr>
+  <tr><td>未来的增值位：消息通知代收、校园日历对齐（P3，不在 38 天内）</td><td>学生数据的持久化（元小零落盘）</td></tr>
+</table>
+
+<div class="kbox"><b>为什么这样切：</b>元小的技术债（无测试、无事务、文件存储）不允许承载业务数据；Java 有 RBAC/审计/事务。元小只持有"认证能力 + 网络通道"这两种可随时失效重建的东西——就算元小挂了，教育平台走通道 B 密码登录照常运转，<b>元小是增值不是依赖</b>。</div>
+
+<!-- ============ 六、排期 ============ -->
+<h2>六、排期影响（评审报告第七节的基础上）</h2>
+
+<table>
+  <tr><th>周</th><th>调整</th><th>说明</th></tr>
+  <tr><td>W1–W4</td><td><span class="tag t-green">不变</span></td><td>骨架 / 资料链路 / 助教 / 备课+真算看板照旧；12/13 Gate1、12/18 冻结两个里程碑不变</td></tr>
+  <tr><td>W5 12/21 前段</td><td><span class="tag t-amber">+1 天</span></td><td>Day1：edu-web 4 页面 + 通道 B 密码登录全链路（保证最小可用）；Day2：元小 edu-gateway（静态托管 + 反代 + SSE 验证）；Day3：统一认证抽函数 + sso-exchange 对联调</td></tr>
+  <tr><td>W5 灰度</td><td><span class="tag t-green">不变</span></td><td>12/21–23 一个班 20 人灰度：SSO 成功率 <b>90%+ 才向学生推荐通道 A</b>，否则灰度期全员走通道 B，SSO 降级为演示专属亮点</td></tr>
+  <tr><td>W6</td><td><span class="tag t-green">不变</span></td><td>彩排时把"统一认证一键登录"加进演示第二幕，并彩排"SSO 失败→切密码 Tab"的兜底动作</td></tr>
+</table>
+
+<div class="kbox"><b>缓冲核算：</b>评审报告留有 ≈4 天缓冲，本方案消耗 1 天，剩 ≈3 天。砍单顺序追加一条：若 W5 进度吃紧，<b>先砍通道 A</b>（省 1.5 天）——通道 B + 反代是 0.5 天就能完成的保底形态，元小的存在感退化为纯托管，也完全成立。</div>
+
+<!-- ============ 七、风险 ============ -->
+<h2>七、新增风险与预案</h2>
+
+<table>
+  <tr><th>#</th><th>风险</th><th>等级</th><th>预案</th></tr>
+  <tr><td>R9</td><td>统一认证自动化在并发下成功率不足（OCR 误识、认证系统限流）</td><td>中高</td><td>通道 B 永远在场；灰度期实测 SSO 成功率，&lt;90% 则演示只讲"已打通"并放录屏，学生实际走密码登录</td></tr>
+  <tr><td>R10</td><td>学生校园密码经手元小网关的合规质疑</td><td>中</td><td>登录页明示"仅本次验证、不存储"；密码内存透传零落盘；README 写明实现方式。若仍不放心，演示时统一用演示账号，不上真实密码</td></tr>
+  <tr><td>R11</td><td>SSE 经 Node 反代被缓冲/断流（Node 代理的经典坑）</td><td>中</td><td>W5 Day2 第一件事：裸 curl 验证 SSE 穿透（<code>curl -N</code>），不通过就换 <code>http-proxy</code> 库并禁用压缩/缓冲，最后退路是学生端直连 48080（加一条 CORS 配置，10 分钟）</td></tr>
+  <tr><td>R12</td><td>元小现有功能与网关互相干扰（端口/进程）</td><td>低</td><td>edu-gateway 独立文件独立进程独立端口（8898，v3 实测空闲），原 yxy-server/抢报零改动</td></tr>
+</table>
+
+<!-- ============ 八、演示 ============ -->
+<h2>八、演示脚本第二幕改写（融合收益兑现处）</h2>
+
+<div class="card">
+<p><b>原第二幕（助教 120s）开头改为：</b></p>
+<p>"这是我们的学生端——它不是孤立的一个网页，而是长在元小 YuanXiaoYuan 上的教育翼。学生打开 <code>http://…:8898</code>，用<b>校园统一认证账号一键登录</b>——元小代他完成统一认证验证，教育平台签发会话，两翼在这里连通。现在提问：'依赖注入和工厂模式的区别'……（带引用回答）……'今天食堂几点关门'——拒答转教师……"</p>
+<p class="small"><b>兜底台词（若现场 SSO 失败）：</b>"统一认证通道在真实环境偶有验证码波动，我们同时提供账号密码通道，切换只需一个 Tab。"——说完立即走通道 B，不冷场。</p>
+</div>
+
+<div class="kbox">这句话同时回答了评委"元小和教育平台什么关系"的问题：元小出<b>校园身份通道</b>和<b>用户端载体</b>，yudao 出<b>管理和业务底座</b>——三个项目各出一样最硬的东西，拼成一个平台。</div>
+
+<!-- ============ 九、开工 ============ -->
+<h2>九、落地动作（在评审报告 §9 基础上追加）</h2>
+<ul>
+  <li><b>Day 1 追加</b>：确认元小仓库当前状态干净可运行（这是你的比赛项目，别让融合把它弄脏——edu-gateway/edu-web 全部新文件，现有文件零修改）。</li>
+  <li><b>W3 内插 0.5 天</b>：sso-exchange 接口随教育模块一起写掉（属于登录基建，早写早安心）。</li>
+  <li><b>W5 Day2 首件</b>：SSE 反代穿透验证（R11），通了再写页面接线。</li>
+  <li><b>灰度验收标准追加</b>：SSO 成功率 ≥90% 且通道 B 全程可用；学生数据在元小侧零落盘（用文件监控自查一遍）。</li>
+</ul>
+
+<div class="foot">
+  方案 v3.1 · 用户端=元小（宿主+统一认证网关）· 管理端=yudao-ui-admin-vue3 · 后端=ruoyi-vue-pro<br>
+  与《教育平台v3批改与yudao融合评审报告.html》配套使用 · 生成：2026-11-23 21:22
+</div>
+
+</div>
+</body>
+</html>

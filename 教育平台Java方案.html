@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教育服务平台 · Java 后端可行性评估与技术方案</title>
+<style>
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f6f5f2;color:#1d1d1f;line-height:1.75}
+  .wrap{max-width:900px;margin:0 auto;padding:32px 20px 80px}
+  h1{font-size:26px;margin:8px 0 4px}
+  .sub{color:#6e6e73;font-size:14px;margin-bottom:26px}
+  h2{font-size:19px;border-left:4px solid #0a84ff;padding-left:10px;margin:34px 0 12px}
+  h3{font-size:16px;margin:20px 0 8px}
+  table{width:100%;border-collapse:collapse;background:#fff;font-size:13.5px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  th,td{padding:8px 10px;border:1px solid #e5e4e0;text-align:left;vertical-align:top}
+  th{background:#f0f0eb}
+  code{background:#eee;padding:1px 5px;border-radius:4px;font-size:12.5px}
+  .card{background:#fff;border-radius:10px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin:12px 0}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;margin-right:6px}
+  .ok{background:#e1f5ee;color:#0f6e56}.warn{background:#faeeda;color:#854f0b}.bad{background:#fcebeb;color:#a32d2d}.info{background:#e6f1fb;color:#185fa5}
+  pre{background:#f0f4fa;border:1px solid #d6e2f2;border-radius:10px;padding:16px;font-size:12.5px;overflow-x:auto;line-height:1.9}
+  .note{font-size:13px;color:#6e6e73}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>教育服务平台 · Java 后端可行性评估与技术方案</h1>
+<div class="sub">2026-11-23 · 结论先行：<b>可行，但必须分期</b>。MVP（教师备课 + AI 助教 + 个性化学习最小闭环）单人 + AI 辅助 3~4 周可落地；"平台级生态"需要团队与运营，不是单人项目量级。</div>
+
+<h2>一、结论</h2>
+<div class="card">
+<p><span class="tag ok">可行</span> <b>技术可行性：高</b>。所需技术栈全部成熟，你本机环境已具备一半（Java 17 已装、Node 22 已有、DASHSCOPE AI Key 已配、飞书通道现成）。</p>
+<p><span class="tag warn">范围必须圈定</span> <b>"开放教育服务平台、师生共创生态"是终局愿景</b>，直接按终局开发会烂尾。正确路径是：先做<b>能跑起来的最小闭环</b>（教师能备课、学生能问 AI 助教、系统能画学情），再逐期长出平台能力。</p>
+<p><span class="tag info">与元小元的关系</span> 独立新项目（独立目录/仓库、Java 技术栈），但<b>四个现成资产直接复用</b>：DASHSCOPE AI Key、飞书机器人推送/指令通道、学校系统数据接入经验（课表/活动/学工接口）、以及这一年积累的工程化习惯（日志落盘、健康自检、名额回流式的后台任务模式）。</p>
+</div>
+
+<h2>二、先回答三个前提（决定方案走哪个版本）</h2>
+<table>
+<tr><th>问题</th><th>若答案是…</th><th>方案版本</th></tr>
+<tr><td>用途是什么？</td><td>比赛 / 课程设计 / 毕设（演示为主）</td><td><b>精简版</b>：P0+P1，聚焦备课 AI 工作台与 AI 助教两个"亮眼"功能，其余模块做壳</td></tr>
+<tr><td>真实用户规模？</td><td>先给一个班/一个社团用（几十人）</td><td><b>标准版</b>：P0→P1→P2 完整走，单机部署即可</td></tr>
+<tr><td>要对接学校真实系统吗？</td><td>要（真实课表/成绩/学籍）</td><td>增加数据对接风险项：需要学校接口权限或教师授权导出，建议 P2 再做</td></tr>
+</table>
+<p class="note">下面按"标准版"展开；精简版 = 标准版砍掉 P2/P3。</p>
+
+<h2>三、总体架构</h2>
+<pre>
+┌─────────────────────────── 前端层 ───────────────────────────┐
+│  教师端 Web(备课工作台/学情看板)     学生端 Web/H5(AI助教/学习路径)  │
+│         Vue 3 + Vite（与元小元前端同风格，组件可复用）              │
+└──────────────────────────┬────────────────────────────────┘
+                           │ REST / WebSocket
+┌──────────────────────────┴────────────────────────────────┐
+│                   Java 后端 (Spring Boot 3.x, Java 17)      │
+│  ┌────────┐ ┌────────┐ ┌────────────┐ ┌──────────────────┐ │
+│  │用户权限 │ │课程管理 │ │ AI 服务网关 │ │ 教学管理(作业/统计) │ │
+│  │RBAC+JWT│ │课件/教案│ │ 统一封装对话 │ │ 成绩/学情/预警     │ │
+│  └────────┘ └────────┘ └────────────┘ └──────────────────┘ │
+│  ┌──────────────┐  ┌───────────────┐  ┌────────────────┐   │
+│  │ 备课引擎      │  │ AI助教(RAG)    │  │ 个性化学习引擎   │   │
+│  │ 教案/大纲/出题 │  │ 课程资料向量检索│  │ 知识点画像/推荐  │   │
+│  └──────────────┘  └───────────────┘  └────────────────┘   │
+└──────┬──────────────────┬──────────────────┬───────────────┘
+       │                  │                  │
+  MySQL 8            Redis(缓存/会话)     DASHSCOPE(通义千问/Embedding)
+  (业务数据)          (热点问答/限流)      —— 你已有的 Key 直接用 ——
+       │
+  元小元 Node 服务（可选联动）：飞书通知复用 / 校园活动·课表数据源
+</pre>
+
+<h2>四、技术选型</h2>
+<table>
+<tr><th>层</th><th>选型</th><th>理由 / 现状</th></tr>
+<tr><td>语言/框架</td><td><b>Java 17 + Spring Boot 3.x</b></td><td><span class="tag ok">本机已装 JDK 17</span>；Spring Boot 3 要求 ≥17，正好匹配</td></tr>
+<tr><td>ORM</td><td>MyBatis-Plus</td><td>国内教育类项目主流，CRUD 零模板代码</td></tr>
+<tr><td>数据库</td><td>MySQL 8（业务）+ Redis（缓存/限流/会话）</td><td>单机 Docker 或 Windows 直装均可</td></tr>
+<tr><td>认证</td><td>JWT + Spring Security（RBAC：教师/学生/管理员）</td><td>无 SSO 依赖，后续可对接学校统一认证</td></tr>
+<tr><td>实时</td><td>WebSocket（课堂问答/助教推送）</td><td>课堂互动、AI 流式回复用</td></tr>
+<tr><td>AI</td><td>DASHSCOPE：qwen（对话/备课生成）+ text-embedding（RAG 向量）</td><td><span class="tag ok">Key 已有</span>，封装成统一 AI 网关（限流/审计/降级）</td></tr>
+<tr><td>向量库</td><td>前期 MySQL JSON 存向量 + 内存检索；量大换 Milvus/pgvector</td><td>避免初期引入过重组件</td></tr>
+<tr><td>构建</td><td>Maven Wrapper（<code>mvnw</code>）</td><td><span class="tag warn">本机 Maven 全局安装损坏</span>（classworlds 报错），用项目内 wrapper 绕开，不依赖全局</td></tr>
+<tr><td>前端</td><td>Vue 3 + Vite + Element Plus</td><td>与元小元前端技术一致，经验直接迁移</td></tr>
+<tr><td>部署</td><td>Windows 本机/校内服务器；<code>spring-boot:run</code> 或 jar + WinSW 服务化</td><td>与元小元同机部署，注意端口规划（元小元占 8899/8898）</td></tr>
+</table>
+
+<h2>五、功能模块拆解</h2>
+
+<div class="card">
+<h3>M1 · 用户权限（P0）</h3>
+<p>三类角色 RBAC：教师（建课/备课/布置作业/看学情）、学生（学习/提问/提交）、管理员（用户/审计）。JWT 登录 + 接口鉴权 + 操作审计日志。</p>
+</div>
+
+<div class="card">
+<h3>M2 · 课程与资源管理（P0）</h3>
+<p>课程 → 章节 → 知识点三级结构；课件/讲义上传（PDF/PPT/MD）；知识点是<b>个性化学习的原子单位</b>，从第一天就要结构化（编号/前置依赖/难度）。</p>
+</div>
+
+<div class="card">
+<h3>M3 · 教师备课 AI 工作台（P1，核心亮点）</h3>
+<p>基于课程知识点 + 上传资料，AI 生成：教案初稿（教学目标/重难点/课时安排）、课件大纲、分层练习题（按难度三档）、课堂互动问题。教师<b>修改确认后入库</b>——AI 出初稿、教师做终审，这是教育场景 AI 的正确姿态。输出可导出 Word/PPT。</p>
+</div>
+
+<div class="card">
+<h3>M4 · AI 助教（P1，核心亮点）</h3>
+<p>学生端对话框，基于<b>本课程资料 RAG</b> 回答（先向量检索课程资料/知识点，再让模型结合检索结果作答并标注出处）——而不是让大模型自由发挥，这样答案可信、可追溯、不出圈。特性：流式回复、追问上下文、答不上来转人工（教师端待答列表）、高频问题自动沉淀为课程 FAQ。飞书机器人可作为入口之一（复用现有通道）。</p>
+</div>
+
+<div class="card">
+<h3>M5 · 个性化学习（P2）</h3>
+<p>作业/测验成绩 → 按知识点聚合 → 学生画像（掌握度矩阵）→ 推荐：薄弱知识点练习题（备课引擎出的分层题库正好复用）、学习路径（按前置依赖拓扑排序）、学情预警（连续低分推送给教师）。知识图谱可视化（简单版：前置依赖有向图）。</p>
+</div>
+
+<div class="card">
+<h3>M6 · 开放平台（P3，远期）</h3>
+<p>开放 API + 插件规范（第三方出题工具/题库接入）、AI 助教能力以 API/机器人形态开放给其他课程、师生共建内容审核流。这是"生态"愿景的落点，<b>P2 验证价值后再做</b>。</p>
+</div>
+
+<h2>六、分期路线图</h2>
+<table>
+<tr><th>阶段</th><th>交付物</th><th>工作量（单人+AI辅助）</th><th>验收标准</th></tr>
+<tr><td><b>P0 骨架</b></td><td>工程脚手架(mvnw)+MySQL/Redis+RBAC 登录+课程/知识点 CRUD+前端骨架</td><td>1~2 周</td><td>三角色登录建课全流程通</td></tr>
+<tr><td><b>P1 MVP</b></td><td>M3 备课工作台 + M4 AI 助教(RAG)+AI 网关(限流/审计)</td><td>2 周</td><td>教师 10 分钟生成一份可用教案；学生提问带出处的回答准确率可接受</td></tr>
+<tr><td><b>P2 个性化</b></td><td>M5 作业/测验+画像+推荐+学情看板</td><td>2 周</td><td>一次真实小测 → 看板正确反映薄弱点 → 推荐题可练</td></tr>
+<tr><td><b>P3 开放</b></td><td>开放 API+插件规范+内容审核流</td><td>按需</td><td>第三方工具接入一个示例</td></tr>
+</table>
+
+<h2>七、可行性风险与对策（诚实版）</h2>
+<table>
+<tr><th>风险</th><th>评估</th><th>对策</th></tr>
+<tr><td>单人产能 vs 平台野心</td><td><span class="tag bad">最大风险</span></td><td>严格按 P0→P1→P2 交付；每阶段都是"可演示的完整物"，砍需求比加功能优先</td></tr>
+<tr><td>AI 调用成本</td><td>qwen-plus 按量计费，一个班日常使用约几十元/月量级；备课生成是低频高价值场景</td><td>AI 网关统一限流（每人每日额度）、高频问答走缓存、短问题用轻量模型</td></tr>
+<tr><td>AI 内容质量/幻觉</td><td>教育场景对错误容忍度低</td><td>RAG 强制引用出处；AI 生成一律"教师终审"后才下发学生；学生端回答标注"AI 生成，供参考"</td></tr>
+<tr><td>学生数据隐私</td><td>学情画像属于个人数据</td><td>最小化采集（只存成绩与知识点掌握度）、教师可见/学生本人可见、不上传原始身份信息给大模型（提问内容脱敏）</td></tr>
+<tr><td>学校真实数据对接</td><td>接口权限不可控</td><td>P2 前不依赖：先支持 Excel 导入成绩/名单；真实接口有权限后再接</td></tr>
+<tr><td>本机 Maven 损坏</td><td><span class="tag warn">已发现</span></td><td>项目自带 <code>mvnw</code> wrapper，P0 第一天顺手修全局（重新解压一份 Maven 配 JAVA_HOME 即可）</td></tr>
+</table>
+
+<h2>八、环境现状核对（2026-11-23 实测）</h2>
+<table>
+<tr><th>项</th><th>状态</th></tr>
+<tr><td>JDK</td><td><span class="tag ok">就绪</span> java 17.0.13（另装有 jdk-1.8，注意 JAVA_HOME 指向 17）</td></tr>
+<tr><td>Maven</td><td><span class="tag ok">就绪</span> 3.9.9 实测可用：<code>E:\Maven\apache-maven-3.9.9-bin\apache-maven-3.9.9</code>（PATH 里另有一个坏的全局安装，工程直接用全路径/配 MAVEN_HOME 绕开）</td></tr>
+<tr><td>Node / 前端链路</td><td><span class="tag ok">就绪</span> Node 22 + Vite 经验现成</td></tr>
+<tr><td>AI Key</td><td><span class="tag ok">就绪</span> DASHSCOPE 已配置（通义千问 + Embedding）</td></tr>
+<tr><td>飞书通道</td><td><span class="tag ok">可复用</span> 元小元机器人可推送教育平台通知</td></tr>
+<tr><td>端口</td><td>后端规划 9090（避开元小元 8899/8898/9222）</td></tr>
+</table>
+
+<h2>九、比赛版定稿（范围冻结）</h2>
+<div class="card">
+<p><span class="tag ok">版本已确认</span> <b>比赛精简版 = P0 骨架 + P1 MVP</b>（备课 AI 工作台 + AI 助教）。M5 学情个性化做成"看板原型"（静态数据演示图即可，不实现推荐引擎），M6 开放平台只出现在方案/PPT 里作为演进路线。</p>
+<h3>交付物清单（比赛评审视角）</h3>
+<ol style="font-size:14px">
+<li><b>可运行系统</b>：前后端完整可演示（教师账号 + 学生账号各一）</li>
+<li><b>方案书/PPT</b>：愿景（开放教育生态）→ 架构图 → 已实现功能演示 → 演进路线（P2/P3 就是路线图素材，不实现但必须讲）</li>
+<li><b>演示视频</b>：3~5 分钟录屏（备课生成 → 教师修改 → 学生提问 → RAG 带出处回答）</li>
+<li><b>源码仓库</b>：README + 部署说明 + 关键设计说明（AI 网关限流/RAG 检索链路）</li>
+</ol>
+</div>
+
+<div class="card">
+<h3>评委演示脚本（5 分钟主线，每一环都是 AI 亮点）</h3>
+<ol style="font-size:14px">
+<li><b>备课（90s）</b>：教师选课程「Java Web 开发」第 3 章 → 点「AI 生成教案」→ 流式输出教学目标/重难点/分层练习 → 教师修改一处 → 导出 Word。<b>演示点：流式生成 + 人机协同终审</b></li>
+<li><b>AI 助教（120s）</b>：切学生账号 → 问"Spring 的依赖注入和工厂模式有什么区别？" → 回答带课程资料出处引用 → 再问一个资料外的问题 → 系统答"课程资料未覆盖，已转教师"。<b>演示点：RAG 可信回答 + 不出圈边界</b></li>
+<li><b>个性化（60s）</b>：学情看板原型（掌握度热力图）→ 指出薄弱知识点 → 展示推荐练习题（来自备课引擎题库）→ 引出"备课-练习-学情"数据闭环。<b>演示点：数据闭环故事线</b></li>
+<li><b>生态收尾（30s）</b>：回到总体架构图 → 讲"校园双翼"：元小元（校园生活/活动）+ 教育平台（教学/学习）→ 开放平台演进路线</li>
+</ol>
+</div>
+
+<div class="card">
+<h3>比赛加分项建议（低成本高辨识度）</h3>
+<table>
+<tr><th>加分点</th><th>做法</th><th>成本</th></tr>
+<tr><td><b>"校园双翼"故事线</b></td><td>元小元（抢活动/校园服务）+ 教育平台（教学/学习）组成统一品牌叙事，飞书机器人是两个系统的统一入口</td><td>零开发，纯叙事</td></tr>
+<tr><td><b>AI 网关讲透</b></td><td>限流/额度/审计/降级四件套是评委爱听的工程素养，画一张 AI 网关时序图放 PPT</td><td>1 张图</td></tr>
+<tr><td><b>教育合规姿态</b></td><td>"AI 生成内容教师终审后才下发学生""学生数据最小化采集、提问脱敏"——主动讲合规是教育类项目的差异化优势</td><td>PPT 一页</td></tr>
+<tr><td><b>实时流式回答</b></td><td>AI 助教回答用 SSE/WebSocket 流式打字机效果，演示观感远超"转圈等待"</td><td>P1 已计划内</td></tr>
+<tr><td><b>离线兜底</b></td><td>演示现场网络不稳的预案：预生成好一份教案结果 + 预录回答视频备播</td><td>30 分钟准备</td></tr>
+</table>
+</div>
+
+<h2>十、下一步（比赛版排期）</h2>
+<ol style="font-size:14px">
+<li><b>今天可开工</b>：在 <code>D:\MySoftware\23year2_30\edu-platform\</code> 建独立工程，配 <code>MAVEN_HOME=E:\Maven\apache-maven-3.9.9-bin\apache-maven-3.9.9</code>（实测 3.9.9 + JDK 17 组合正常），生成 Spring Boot 3 骨架 + 数据库脚本 + RBAC 登录（P0）</li>
+<li>P1 之前先做 <b>RAG 链路验证</b>：拿一门真实课程资料（PDF/MD）跑通"向量入库 → 检索 → 带出处回答"，质量可接受再铺功能</li>
+<li><b>赛前 2 周冻结功能</b>，转入演示脚本排练 + 录屏 + PPT；演示数据提前造好（课程/资料/学生账号/成绩）</li>
+</ol>
+
+<p class="note" style="margin-top:30px">本方案与《签到模块设计方案》相互独立；元小元现有功能不受影响。确认版本后说一声即开工 P0。</p>
+</div></body>
+</html>

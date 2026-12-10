@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教育平台 v3 方案批改与 yudao 融合评审报告（2026-11-23）</title>
+<style>
+  :root{
+    --ink:#1f2430; --sub:#5a6472; --line:#e4e8ef; --bg:#f7f8fa;
+    --blue:#2563eb; --blue-bg:#eff6ff;
+    --green:#15803d; --green-bg:#f0fdf4;
+    --red:#b91c1c; --red-bg:#fef2f2;
+    --amber:#b45309; --amber-bg:#fffbeb;
+    --card:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);background:var(--bg);line-height:1.75;font-size:15px;}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 28px 80px;}
+  header.hero{background:linear-gradient(135deg,#1e3a8a,#2563eb 60%,#3b82f6);color:#fff;border-radius:14px;padding:36px 40px;margin-bottom:28px;}
+  header.hero h1{margin:0 0 10px;font-size:26px;}
+  header.hero p{margin:4px 0;opacity:.92;font-size:14px;}
+  .meta{margin-top:14px;font-size:13px;opacity:.85;}
+  h2{font-size:20px;margin:44px 0 14px;padding-left:12px;border-left:4px solid var(--blue);}
+  h3{font-size:16px;margin:26px 0 10px;}
+  p{margin:8px 0;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin:14px 0;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0;background:#fff;}
+  th{background:#f1f5f9;text-align:left;padding:9px 12px;border:1px solid var(--line);white-space:nowrap;}
+  td{padding:9px 12px;border:1px solid var(--line);vertical-align:top;}
+  tr:nth-child(even) td{background:#fafbfc;}
+  code{background:#eef2f7;padding:1px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:12.5px;color:#0f172a;}
+  .path{font-family:Consolas,monospace;font-size:12px;color:var(--sub);word-break:break-all;}
+  .tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:600;margin-right:6px;white-space:nowrap;}
+  .t-green{background:var(--green-bg);color:var(--green);border:1px solid #bbf7d0;}
+  .t-red{background:var(--red-bg);color:var(--red);border:1px solid #fecaca;}
+  .t-amber{background:var(--amber-bg);color:var(--amber);border:1px solid #fde68a;}
+  .t-blue{background:var(--blue-bg);color:var(--blue);border:1px solid #bfdbfe;}
+  .verdict{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0;}
+  .verdict .card{flex:1;min-width:220px;border-top:4px solid var(--green);}
+  .verdict .card.no{border-top-color:var(--red);}
+  .verdict .card.warn{border-top-color:var(--amber);}
+  .verdict h4{margin:0 0 8px;font-size:15px;}
+  .kbox{background:#f8fafc;border:1px dashed var(--line);border-radius:8px;padding:12px 16px;margin:12px 0;font-size:14px;}
+  .kbox b{color:var(--blue);}
+  pre{background:#0f172a;color:#e2e8f0;padding:16px 18px;border-radius:8px;overflow-x:auto;font-size:12.5px;line-height:1.6;font-family:Consolas,monospace;}
+  ul{margin:6px 0;padding-left:22px;}
+  li{margin:4px 0;}
+  .small{font-size:12.5px;color:var(--sub);}
+  .toc{columns:2;column-gap:40px;font-size:14px;}
+  .toc a{color:var(--blue);text-decoration:none;}
+  .foot{margin-top:48px;text-align:center;color:var(--sub);font-size:12px;}
+  .strike{text-decoration:line-through;color:#94a3b8;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>教育平台 v3 方案批改报告 · yudao 融合评审</h1>
+  <p>评审对象：《教育服务平台 · Java 后端方案 v3》（2026-11-23 20:52）</p>
+  <p>实证依据：D:/MySoftware/github/ruoyi-vue-pro（master-jdk17 @ b3416dd4c1，2025-08-27）＋ D:/MySoftware/github/yudao-ui-admin-vue3（v2.5.0-snapshot）</p>
+  <p class="meta">评审日期：2026-11-23 21:00 · 截止 12/30（38 天 / 28 个工作日）· 与 v3 冲突处以本报告为准</p>
+</header>
+
+<nav class="card">
+  <b>目录</b>
+  <div class="toc" style="margin-top:8px">
+    <div>一、<a href="#s1">结论摘要（先看这里）</a></div>
+    <div>二、<a href="#s2">两个仓库的实证核查</a></div>
+    <div>三、<a href="#s3">AI 简历模块代码检查</a></div>
+    <div>四、<a href="#s4">融合决策矩阵：什么复用、什么不用</a></div>
+    <div>五、<a href="#s5">v3 方案逐节批改</a></div>
+    <div>六、<a href="#s6">三项关键修订设计</a></div>
+    <div>七、<a href="#s7">排期修订：从"零缓冲"到"有缓冲"</a></div>
+    <div>八、<a href="#s8">风险清单（修订版）</a></div>
+    <div>九、<a href="#s9">开工清单（重写）</a></div>
+    <div>十、<a href="#s10">遗留问题与建议追问</a></div>
+  </div>
+</nav>
+
+<!-- ================= 一、结论 ================= -->
+<h2 id="s1">一、结论摘要（先看这里）</h2>
+
+<div class="verdict">
+  <div class="card">
+    <h4>✅ 后端：直接采用 ruoyi-vue-pro</h4>
+    <p style="font-size:13.5px;margin:0">当前检出 <b>master-jdk17 分支</b>：Spring Boot <b>3.4.5</b> + Java <b>17</b>，与 v3 锁定的技术栈<b>完全一致</b>，不存在"旧版 Boot 2.7 要不要升级"的问题。你已经在它上面写过 AI 简历模块，框架约定熟悉，学习成本接近零。</p>
+  </div>
+  <div class="card">
+    <h4>✅ 管理端：直接采用 yudao-ui-admin-vue3</h4>
+    <p style="font-size:13.5px;margin:0">Vue 3.5 + Vite 5 + Element Plus，AI 知识库、模型管理、API Key、SSE 流式对话组件<b>全部现成</b>。教师端 = 管理端的一个角色视图，不必另写。</p>
+  </div>
+  <div class="card no">
+    <h4>✗ 不复用 yudao 的向量库方案</h4>
+    <p style="font-size:13.5px;margin:0">yudao 知识库只支持 Redis Stack / Qdrant / Milvus（<span class="path">application.yaml:150-166</span>）。Redis 3.2 没有模块机制、Docker 未启动，<b>三条路全堵</b>。v3 的自研 CourseIndex 设计<b>保留</b>，但改为实现 Spring AI 的 <code>VectorStore</code> 接口接进 yudao 生态（见第六节）。</p>
+  </div>
+  <div class="card warn">
+    <h4>⚠ 两个 P0 验证必须第一天做</h4>
+    <p style="font-size:13.5px;margin:0">① yudao 建表脚本在 <b>MySQL 5.7</b> 上的真实兼容性；② <b>Redisson 3.41</b> 对 Redis <b>3.2.100</b> Windows 版的实际可用性。任一失败有预案（第八节），但不测就开工 = 把雷埋到最后。</p>
+  </div>
+</div>
+
+<div class="kbox">
+  <b>一句话总结：</b>"后端用 ruoyi-vue-pro + 管理端用 yudao-ui-admin-vue3" <b>可行，且比 v3 从零自建更稳</b>——它把 v3 里最贵、最没有答辩价值的"P0 骨架"（登录/JWT/RBAC/用户管理/文件上传/代码生成/审计）直接买断，省下 4~5 天，把 v3 最担心的"38 天零缓冲"变成了<b>有 4 天左右缓冲</b>。代价是：放弃 langchain4j 改用 Spring AI，教育业务收敛为独立模块 <code>yudao-module-edu</code>，学生端仍需新建（yudao 没有 C 端）。
+</div>
+
+<!-- ================= 二、实证 ================= -->
+<h2 id="s2">二、两个仓库的实证核查（不是猜的，都有路径）</h2>
+
+<h3>2.1 ruoyi-vue-pro 后端</h3>
+<table>
+  <tr><th>核查项</th><th>实测结果</th><th>证据 / 对 v3 的影响</th></tr>
+  <tr><td>分支与版本</td><td><b>master-jdk17</b>（非 master 的 Boot 2.7），commit b3416dd4c1（2025-08-27），v2.6.0-SNAPSHOT</td><td><span class="path">git branch / pom.xml:37,45</span>。Boot 3.4.5 + JDK 17，与 v3 技术栈锁定条目<b>完全吻合</b></td></tr>
+  <tr><td>已启用模块</td><td>默认只编译 <b>system + infra + ai</b>，bpm/crm/erp/mall/pay 等全部注释关闭</td><td><span class="path">pom.xml:10-28, yudao-server/pom.xml:38-114</span>。重量可控，不是"全家桶一起启动"</td></tr>
+  <tr><td>AI 框架</td><td><b>Spring AI 1.0.0-M6</b> + <b>spring-ai-alibaba-starter 1.0.0-M6.1</b>（DashScope chat/embedding/image 全支持）</td><td><span class="path">yudao-module-ai/pom.xml:22, AiModelFactoryImpl.java</span>。<b>v3 中的 langchain4j-dashscope 必须放弃</b>（两套框架共存是纯浪费）</td></tr>
+  <tr><td>向量库配置</td><td>仅 Redis / Qdrant / Milvus 三种，无 pgvector；Redis store 明确要求 <b>Redis Stack</b></td><td><span class="path">application.yaml:150-166, AiKnowledgeSegmentServiceImpl.java:53,287</span>。你的 Redis 3.2.100 + Docker 未启动 → <b>yudao 自带向量方案全部不可用</b>，v3 自研 CourseIndex 恰好补位</td></tr>
+  <tr><td>知识库链路</td><td>Tika 解析 → 切分 → 逐段写向量库；知识库表单已含 topK、相似度阈值配置</td><td><span class="path">AiKnowledgeDocumentServiceImpl.java:189, KnowledgeForm.vue</span>。阈值 τ 的配置 UI 现成</td></tr>
+  <tr><td>SSE 流式</td><td>支持，chat/写作/简历均用 <code>Flux</code> + <code>TEXT_EVENT_STREAM_VALUE</code></td><td><span class="path">AiChatMessageController.java:66</span>。v3 §6.2 的流式输出不用自己造</td></tr>
+  <tr><td>MySQL 5.7</td><td>README 声明支持 5.7 / 8.0+，脚本在 <span class="path">sql/mysql/</span></td><td>官方声明 ≠ 实测通过。<b>Day 1 必须真跑一遍</b>（第八节风险 R1）</td></tr>
+  <tr><td>多租户</td><td>本仓库已默认 <code>yudao.tenant.enable: false</code></td><td><span class="path">application.yaml:275-276</span>。单班场景保持关闭即可，少一个大坑</td></tr>
+  <tr><td>启动依赖</td><td>最少 <b>MySQL + Redis</b>；Quartz/WebSocket 默认开但不阻塞；端口 <b>48080</b></td><td><span class="path">application-local.yaml</span>。v3 里写的 9090 作废</td></tr>
+  <tr><td>Redis 客户端</td><td><b>Redisson 3.41.0</b>（spring-boot-starter）+ Lettuce</td><td><span class="path">yudao-dependencies/pom.xml:31,242</span>。Redisson 对 3.2.100 Windows 版的兼容性是未知数 → Day 2 验证（风险 R2）</td></tr>
+</table>
+
+<h3>2.2 yudao-ui-admin-vue3 管理端</h3>
+<table>
+  <tr><th>核查项</th><th>实测结果</th><th>对教育平台的意义</th></tr>
+  <tr><td>技术栈</td><td>Vue 3.5.12 / Vite 5.1.4 / Element Plus 2.9.1 / TS 5.3.3，Node ≥16 + pnpm</td><td><span class="path">package.json</span>。与 v3 前端选型一致，且你的 Node v22 满足要求</td></tr>
+  <tr><td>AI 页面</td><td>chat / knowledge（知识库+文档+切片）/ model（模型+API Key）/ write / mindmap / workflow</td><td><span class="path">src/views/ai/</span>。教师配置 embedding 模型、topK、阈值 τ 的界面<b>现成</b></td></tr>
+  <tr><td>SSE 组件</td><td><code>@microsoft/fetch-event-source</code>，在 api 层封装 send-stream</td><td><span class="path">src/api/ai/chat/message/index.ts</span>。学生端 H5 可直接抄这套封装</td></tr>
+  <tr><td>权限体系</td><td>动态路由 + 按钮级 <code>v-hasPermi</code> 指令，菜单后端配置</td><td>教师/管理员双角色视图 = 配菜单就能切，零前端改造</td></tr>
+  <tr><td>对接方式</td><td><code>http://localhost:48080/admin-api</code></td><td><span class="path">.env.local, src/config/axios/config.ts</span>。学生端建议走 <code>/app-api</code> 或 admin-api + STUDENT 角色（第六节 6.3）</td></tr>
+  <tr><td>C 端缺口</td><td><b>无学生端界面</b>（纯管理端，无 uniapp）</td><td>v3 原方案"学生端共用一个 Vue3"需调整为<b>独立学生 H5</b>，工作量 +2 天（已计入排期修订）</td></tr>
+</table>
+
+<!-- ================= 三、AI 简历检查 ================= -->
+<h2 id="s3">三、AI 简历模块代码检查（你以前写的）</h2>
+
+<p>位置：<span class="path">yudao-module-ai/ 下 controller/admin/AiResumeGeneration、resume、resumeanalysis、userinfo、quiz* 系列</span>。这是你本人署名的自研代码（作者标识 WQZC），不依赖 yudao 知识库，直接用 Spring AI ChatModel。检查结论分两面说：</p>
+
+<h3>3.1 功能完整度：高于预期 ✅</h3>
+<table>
+  <tr><th>能力</th><th>实现情况</th><th>证据</th></tr>
+  <tr><td>简历生成</td><td>同步 / 流式（generate/stream）/ 批量 / 自定义 四种模式齐全</td><td><span class="path">AiResumeGenerationController</span></td></tr>
+  <tr><td>导出</td><td>PDF / Word 双格式导出 + 模板管理 + 下载</td><td><span class="path">AiResumeExportController, AiResumeTemplateController</span></td></tr>
+  <tr><td>简历分析</td><td>上传解析 → AI 评价 → 结构化回写</td><td><span class="path">resumeanalysis/ResumeAnalysis888ServiceImpl</span></td></tr>
+  <tr><td>刷题三件套</td><td>知识点 / 题目 / 刷题记录 完整 CRUD（DO、Mapper、Service、Controller 全链）</td><td><span class="path">quizknowledgepoint / quizquestion / quizrecord 共 25 个文件</span></td></tr>
+</table>
+
+<div class="kbox">
+  <b>意外收获：</b>quiz 三件套与 v3 §8 数据模型里的 <code>question_bank / answer_record</code> <b>结构高度重合</b>（知识点-题目-作答记录）。W4 的"小测 → kp_mastery → 热力图"真算看板可以在这套代码上<b>改造而不是重写</b>——补一个掌握度聚合表和热力图接口就能接上演示主线。这是融合带来的第二个隐藏收益。
+</div>
+
+<h3>3.2 代码质量：能用，但有 4 处硬伤要修 ⚠</h3>
+<table>
+  <tr><th>#</th><th>问题</th><th>位置</th><th>建议</th></tr>
+  <tr><td>1</td><td><b>包名违反 Java 规范</b>：大写开头 <code>AiResumeGeneration</code>，且与 yudao 小写包约定冲突</td><td><span class="path">controller/admin/AiResumeGeneration/, service/AiResumeGeneration/</span></td><td>重命名为 <code>airesume</code> 或 <code>resumegen</code>（IDE 一次性 refactor，半小时）。若简历模块不进比赛演示，可降级为"最后有空再修"</td></tr>
+  <tr><td>2</td><td><b>遗留死代码 / 占位命名</b>：<code>AiResumeserviceimpl0.java</code>（废弃实现）、<code>ResumeAnalysis888ServiceImpl</code>（888 后缀）、被注释的旧 PDF 实现</td><td><span class="path">service/resume/AiResumeserviceimpl0.java; service/resumeanalysis/…888…; AiResumeExportController.java:44-59</span></td><td>死文件删除、888 类重命名。这类东西评委扫一眼代码仓库就会看见</td></tr>
+  <tr><td>3</td><td><b>提示词硬编码</b>在类常量 text block 里，改提示词要重新编译</td><td><span class="path">AiResumeGenerationServiceImpl 等多个 Service</span></td><td>若改造为教育平台复用（如出题生成），提示词应挪到配置/模板表；纯保留的简历模块可不动</td></tr>
+  <tr><td>4</td><td><b>TODO/FIXME 2 处未清</b>，导出链路有未完成逻辑</td><td><span class="path">AiResumeExport 相关 Service</span></td><td>排查 TODO 是否影响导出正确性；不影响就标注，影响就补完</td></tr>
+</table>
+
+<div class="kbox">
+  <b>融合定位建议：</b>AI 简历模块<b>原样保留、不进比赛主线</b>——它是独立的"第二作品"，答辩时可作一句话背书（"平台 AI 能力已在简历生成场景落地验证"）。真正值得投入改造的是 <b>quiz 三件套 → 学情真算闭环</b>（见第七节排期）。优先级排序：quiz 改造 &gt; 命名清理 &gt; 提示词外置。
+</div>
+
+<!-- ================= 四、融合矩阵 ================= -->
+<h2 id="s4">四、融合决策矩阵：什么复用、什么不用</h2>
+
+<table>
+  <tr><th>v3 原方案条目</th><th>yudao 现状</th><th style="width:130px">决策</th><th>理由</th></tr>
+  <tr><td>自建脚手架 + JWT + RBAC + 用户管理（v3 W1 ①，5 天）</td><td>system 模块完整提供：登录、权限、菜单、字典、操作日志、登录日志</td><td><span class="tag t-green">直接复用</span></td><td>这是 38 天里最没有答辩价值的 5 天工作，买断</td></tr>
+  <tr><td>管理端 Vue3 从零搭（v3 §7）</td><td>yudao-ui-admin-vue3 全套现成</td><td><span class="tag t-green">直接复用</span></td><td>教师端页面按 yudao 目录约定新增即可，菜单后端配置</td></tr>
+  <tr><td>AI 网关：模型接入 / API Key 管理（v3 §6）</td><td>模型管理 + API Key 管理表和 UI 现成；AiModelFactory 支持 DashScope</td><td><span class="tag t-green">直接复用</span></td><td>限流/额度/审计的自研部分保留（yudao 有限流注解可借力）</td></tr>
+  <tr><td>langchain4j-dashscope（v3 §16）</td><td>Spring AI 1.0.0-M6 + spring-ai-alibaba 已在依赖中</td><td><span class="tag t-red">替换</span></td><td>同一 JVM 跑两套 AI 框架没必要；Spring AI 的 Flux 流式你已在简历模块用过</td></tr>
+  <tr><td>自研 CourseIndex 内存索引（v3 §3 核心）</td><td>无对应物；自带向量库要求 Redis Stack / Qdrant / Milvus，全不可用</td><td><span class="tag t-blue">保留 + 适配</span></td><td>v3 本版核心设计不推翻；实现为 Spring AI <code>VectorStore</code> 接口适配器（第六节 6.1）</td></tr>
+  <tr><td>资料解析 PDFBox/POI（v3 §6.1）</td><td>知识库用 Tika 解析，但切片<b>不带页码</b></td><td><span class="tag t-amber">教育模块自研</span></td><td>引用回填要"资料名 + 第 N 页"，页码是教育场景的硬需求，yudao 切片模型没有这个维度（第六节 6.2）</td></tr>
+  <tr><td>question_bank / answer_record 建表（v3 §8）</td><td>quiz 三件套已存在且结构相似</td><td><span class="tag t-amber">改造复用</span></td><td>补 kp_mastery 聚合 + 热力图接口；旧表结构差异用迁移 SQL 处理</td></tr>
+  <tr><td>sys_user 表（v3 §8）</td><td>system_users 已存在（含密码策略、部门/角色）</td><td><span class="tag t-green">直接复用</span></td><td>班级归属加 <code>edu_student_profile</code> 扩展表，不动 system 表</td></tr>
+  <tr><td>Excel 名单导入（v3 §11）</td><td>infra 模块有 Excel 工具（EasyExcel 封装）+ 用户导入先例</td><td><span class="tag t-green">借力</span></td><td>写一个导入 Controller 的工作量从 1.5 天降到 0.5 天</td></tr>
+  <tr><td>审计日志表 audit_log（v3 §8 新增）</td><td>system 模块自带操作日志/登录日志</td><td><span class="tag t-blue">复用 + 补充</span></td><td>敏感动作（审批、导出、重置密码）用 <code>@LogRecord</code> 或自己的轻量表补充即可，不必重建</td></tr>
+  <tr><td>登录限流 / 防爆破（v3 §10）</td><td>有登录失败日志；限流注解在 infra 生态可用</td><td><span class="tag t-amber">组合实现</span></td><td>Day 2 Redisson 验证通过后，防爆破用它实现；失败则退回 Lettuce + 自研计数</td></tr>
+  <tr><td>学生端（v3 §7 浏览器框内的"学生端"）</td><td>无 C 端</td><td><span class="tag t-red">新建</span></td><td>独立 Vue3 H5（复用 fetch-event-source 封装），约 2 天（第七节排期已含）</td></tr>
+  <tr><td>多租户</td><td>本仓库已默认关闭</td><td><span class="tag t-green">保持关闭</span></td><td>单校单班不需要，开了反而每个查询都多租户过滤</td></tr>
+  <tr><td> bpm / mall / pay / member 等模块</td><td>已在 pom 注释关闭</td><td><span class="tag t-green">保持关闭</span></td><td>不要为了"可能用得上"打开，每个模块都是启动时间与安全面</td></tr>
+</table>
+
+<!-- ================= 五、逐节批改 ================= -->
+<h2 id="s5">五、v3 方案逐节批改</h2>
+
+<table>
+  <tr><th style="width:150px">v3 章节</th><th style="width:90px">判定</th><th>批改意见</th></tr>
+  <tr><td>§1 结论</td><td><span class="tag t-amber">修改</span></td><td>"38 天零缓冲"的前提建立在<b>自建骨架</b>上。融合 yudao 后，W1 的 5 天骨架工作压缩为 2~3 天融合工作，<b>缓冲约 4 天</b>。结论改为："可行，38 天够，且有了第一道真正的缓冲"。其余判断（两道 Gate、12/18 冻结）保留。</td></tr>
+  <tr><td>§2 前提</td><td><span class="tag t-green">保留</span></td><td>四条前提不变。补充第五条前提：后端与管理端采用 yudao（本报告 §4 矩阵已确认）。</td></tr>
+  <tr><td>§3 向量检索</td><td><span class="tag t-green">保留 + 增强</span></td><td>三层架构（真源/索引/缓存）全部保留，这是 v3 最有价值的部分。新增 3.10：CourseIndex 以 Spring AI <code>VectorStore</code> 接口适配器形式注册，好处：① 答辩亮点不变；② 将来换 Qdrant 时业务代码零改动（Spring AI 抽象替你保留了换实现的口子——v3 §3.7 的演进条件由框架天然满足）。3.8/3.9 的"为什么不放 Redis / MySQL"论证原样保留，仍是答辩好素材。</td></tr>
+  <tr><td>§4 Redis</td><td><span class="tag t-amber">修改</span></td><td>六类用途全部保留。两点补充：① yudao 引入 Redisson，分布式锁不必手写 SETNX——但前提是 Day 2 验证 Redisson 对 3.2.100 可用；② <code>rag:q</code> 问答缓存与 <code>emb</code> 缓存可直接复用 yudao AI 模块的缓存先例，键设计照旧。任务队列走 MySQL task_job 的结论<b>不变</b>（Redisson 也不该当队列用）。</td></tr>
+  <tr><td>§5 MySQL 5.7</td><td><span class="tag t-amber">修改</span></td><td>三条硬约束（DYNAMIC / 191 / utf8mb4）保留，但适用范围改为<b>yudao 系统表 + 教育自建表</b>两层：① 系统表用官方 sql/mysql 脚本，Day 1 实测 5.7 导入，报什么修什么（预期问题：个别表可能有 utf8mb4 长索引或 8.0 语法残留）；② 教育表 21 张中，sys_user 删除（用 system_users），audit_log 简化，实际自建 <b>17 张</b>，DDL 全部按你自己的三条约束写，不受 yudao 脚本影响。</td></tr>
+  <tr><td>§6 AI 链路</td><td><span class="tag t-amber">修改</span></td><td>三处：① langchain4j → Spring AI（Flux 流式 + ChatModel/EmbeddingModel，简历模块已有使用先例）；② 资料解析保留自研（页码回填硬需求），Tika 判型可用；③ 备课导出 docx 的 poi-tl 保留——但注意你的简历模块<b>已经做过 Word/PDF 导出</b>，先把那套导出代码读一遍再决定是否换 poi-tl，能复用就不引新依赖。</td></tr>
+  <tr><td>§7 架构</td><td><span class="tag t-amber">修改</span></td><td>端口 9090 → <b>48080</b>（yudao 默认）；管理端即 yudao-ui-admin-vue3；"AI 层"框注改为"Spring AI + AiModelFactory（yudao）+ 自研 AiGateway（限流/额度）"；新增学生 H5 一栏。</td></tr>
+  <tr><td>§8 数据模型</td><td><span class="tag t-amber">修改</span></td><td>material_chunk / index_meta DDL 原样保留（写得没问题）。变更：sys_user 删除；quiz 三件套改造而非重建；audit_log 缩减为补充表。自建表约 17 张。</td></tr>
+  <tr><td>§9 接口</td><td><span class="tag t-amber">修改</span></td><td>所有路径加前缀 <code>/admin-api/edu/**</code>（教师/管理）与 <code>/app-api/edu/**</code> 或 <code>/admin-api/edu/student/**</code>（学生，方案见 6.3）。auth/login、users/import 等<b>不再自己写</b>——yudao 现成接口直接用，接口清单删掉这 4 条。</td></tr>
+  <tr><td>§10 安全</td><td><span class="tag t-green">保留</span></td><td>全部保留。实施手段更新：口令 BCrypt / 审计 / 越权自查由 yudao 底座提供，你专注写"归属条件进 SQL"这一条教育特有的部分。</td></tr>
+  <tr><td>§11 运营</td><td><span class="tag t-green">保留</span></td><td>全部保留，无修改。Excel 导入实施成本下调（EasyExcel 现成）。</td></tr>
+  <tr><td>§12 倒排</td><td><span class="tag t-red">重排</span></td><td>见第七节完整排期修订。</td></tr>
+  <tr><td>§13 风险</td><td><span class="tag t-red">重排</span></td><td>见第八节。新增 4 条融合特有风险（R1~R4），删除"38 天零缓冲"（已被缓冲替代）。</td></tr>
+  <tr><td>§14 环境实测</td><td><span class="tag t-amber">补充</span></td><td>补充实测项：yudao 仓库 git 分支（master-jdk17 ✓）、pnpm 是否安装（管理端要求 pnpm ≥8.6，需确认本机）、DashScope Key 仍未配置（开工首日落 application-local.yaml，注意 yudao 的 Key 存在 ai_api_key 表/模型管理里，不是只写 yml）。</td></tr>
+  <tr><td>§15 演示</td><td><span class="tag t-green">保留</span></td><td>五分钟脚本结构好，原样保留。加分项追加一条：答辩可展示 <b>"自研 VectorStore 适配器 + yudao 生态"的架构图</b>——说明为什么不用现成向量库（Redis 3.2 无模块）而自己写了 300 行，这体现的是工程判断力，评委爱看。</td></tr>
+  <tr><td>§16 开工清单</td><td><span class="tag t-red">重写</span></td><td>见第九节。</td></tr>
+</table>
+
+<!-- ================= 六、关键修订设计 ================= -->
+<h2 id="s6">六、三项关键修订设计</h2>
+
+<h3>6.1 CourseIndex 以 Spring AI VectorStore 适配器接入（修订 §3）</h3>
+<p>不改 CourseIndex 内部（float[] 矩阵、dot、checkpoint、重建全保留），只在外面包一层 Spring AI 接口：</p>
+<pre>public class EduVectorStore implements VectorStore {
+
+    // 内部持有你 v3 设计的 CourseIndex（每课程一个，启动加载）
+    private final CourseIndexRegistry registry;
+    private final EmbeddingModel embeddingModel;   // yudao 模型管理里配置的 DashScope
+
+    @Override
+    public void add(List&lt;Document&gt; docs) { /* chunk 入库 + index.add() */ }
+
+    @Override
+    public List&lt;Document&gt; similaritySearch(SearchRequest req) {
+        float[] q = embeddingModel.embed(req.getQuery());
+        List&lt;Hit&gt; hits = registry.topK(courseId, q, req.getTopK());
+        // 阈值 τ 判定 + metadata 带回 资料名/页码/chunkId
+    }
+}</pre>
+<div class="kbox">收益：① 问答链路可直接用 Spring AI 的 QuestionAnswerAdvisor 等现成编排；② v3 §3.7 的"将来换 pgvector/Qdrant"由 Spring AI 抽象天然承接，演进叙事反而更完整；③ 答辩讲"我实现了框架的 VectorStore 接口，把自研索引插进了 Spring AI 生态"——比"我写了个数组"高一个层级。</div>
+
+<h3>6.2 资料解析自研保留（页码是硬理由）</h3>
+<p>yudao 知识库的 Tika 切片<b>没有页码维度</b>，而演示主线第二幕（助教 120s）的杀手锏是「资料 3 · 第 12 页」这种引用。所以解析层不借 yudao：PDFBox 按页提取文本、切分时携带 <code>page_no</code>、写入 chunk 与 metadata。判型（Tika）、清洗、切分参数（500~800 字 / 重叠 80）照 v3 执行。这是教育模块与 yudao 知识库<b>分道并行</b>的部分，互不干扰。</p>
+
+<h3>6.3 学生端与账号归属（修订 §7/§9）</h3>
+<p>yudao 管理端没有 C 端。学生端建议：独立 Vue3 + Vite H5（复用管理端的 fetch-event-source SSE 封装），接口走 <code>/admin-api/edu/student/**</code> 并新建 STUDENT 角色——学生也是 <code>system_users</code> 里的账号，靠角色区分视图。理由：<code>member/app-api</code> 路线要开启 member 模块和一套会员体系，对 50 人班级是过度设计；"学生=特殊角色的后台用户"在一个班场景里务实且权限体系现成。隐私告知横幅、每日 20 次额度等照 v3 §10/§11 执行。</p>
+
+<!-- ================= 七、排期修订 ================= -->
+<h2 id="s7">七、排期修订：从"零缓冲"到"有缓冲"</h2>
+
+<table>
+  <tr><th>周 / 日期</th><th>交付（修订后）</th><th>验收 / 缓冲</th></tr>
+  <tr><td><b>W1</b> 11/23–11/29</td><td>① Day1-2：yudao 后端跑通（5.7 导脚本 + Redisson×3.2 验证 + 管理端 pnpm 起）；教育表 DDL（17 张）+ codegen 生成 CRUD；<br>② Day3-4：班级归属扩展表、三角色菜单、教师建课→章节→知识点页；<br>③ Day5：CourseIndex + topK + checkpoint + <b>VectorBenchmarkTest</b></td><td>验收同 v3（教师建课、学生只见本班课）；基准数字进 README。周末缓冲</td></tr>
+  <tr><td><b>W2</b> 11/30–12/06</td><td>① 资料链路（自研解析带页码）+ EduVectorStore 适配器接入 Spring AI；<br>② AI 网关：额度/限流（yudao 底座 + 自研额度）</td><td>上传真实 PDF → READY → 5 题命中正确块（含页码）。周末做 30 题标注集</td></tr>
+  <tr><td><b>W3</b> 12/07–12/13</td><td>① 助教全链路：SSE、引用回填、τ 拒答、转人工；<br>② RAG 调优一周</td><td><b>Gate 1（12/13）不变</b>：无关拒答 ≥90%、误拒 ≤10%，否则砍真算看板</td></tr>
+  <tr><td><b>W4</b> 12/14–12/20</td><td>① 备课生成 + docx 导出（先评估简历模块导出代码可否复用）；<br>② <b>quiz 三件套改造 → kp_mastery → 热力图</b>（改造而非重写，省 1 天）</td><td>12/18 功能冻结；Gate 2 脚本走通。<b>新增缓冲位：≈1 天</b></td></tr>
+  <tr><td><b>W5</b> 12/21–12/27</td><td>① 学生 H5（2 天）——<b>从 W4 缓冲前移</b>；② 名单导入 + 备份 + 服务化（1 天）；③ 灰度 3 天 + 修问题</td><td>一个班连续 3 天正常使用。缓冲位：≈1.5 天</td></tr>
+  <tr><td><b>W6</b> 12/28–12/30</td><td>演示数据预置、12/29 彩排、PPT + 录屏 + README</td><td>12/30 交付，留半天机动。<b>累计缓冲 ≈4 天（v3 为 0）</b></td></tr>
+</table>
+
+<div class="kbox"><b>砍单顺序（修订）：</b>与学生端相关砍法变化——学生 H5 已排入 W5 前段，若进度落后，先砍真算看板（3 天）→ 再砍学生 H5 的"练习"页只留"助教"（1 天）→ 砍 FAQ 沉淀（1 天）→ 砍 docx 精排（0.5 天）。<b>绝砍不动</b>：SSE 流式、引用回填（页码）、阈值拒答、转人工。</div>
+
+<!-- ================= 八、风险 ================= -->
+<h2 id="s8">八、风险清单（修订版）</h2>
+
+<table>
+  <tr><th>#</th><th>风险</th><th>等级</th><th>对策</th></tr>
+  <tr><td>R1</td><td><b>yudao 建表脚本在 MySQL 5.7 导入失败</b>（8.0 语法残留、长索引）</td><td>中高</td><td>Day 1 首件事实测导入。失败则逐表修正（预期是个别语句级问题，改写即可，不是重构级）。</td></tr>
+  <tr><td>R2</td><td><b>Redisson 3.41 对 Redis 3.2.100 Windows 版不兼容</b>（启动报错或锁操作异常）</td><td>中</td><td>Day 2 实测。预案 A：仅禁用 Redisson 相关自动配置，退回 Lettuce + 自研 SETNX 锁（v3 原设计本来就有）；预案 B：换 Redis Windows 新版本移植版/Memurai（一条安装命令的事，建议提前下载好放 E 盘备用）。</td></tr>
+  <tr><td>R3</td><td><b>Spring AI 1.0.0-M6 里程碑版 API 不稳定</b>（M6 → GA 有破坏性变更）</td><td>低</td><td>锁死版本不升级（yudao 依赖已固定）；你简历模块已验证过的用法照抄，不追新 API。</td></tr>
+  <tr><td>R4</td><td><b>yudao 学习噪音</b>：框架约定（模块结构、错误码、分页封装）与直觉不同，拖慢教育模块开发</td><td>低</td><td>你在它上面写过 AI 简历 = 已付学费。Day1-2 用 codegen 生成一张教育表走全链路，把约定刷熟。</td></tr>
+  <tr><td>R5</td><td>RAG 效果不达标</td><td>中高</td><td>同 v3：W2 末标注集、W3 整周调参、先调切分与 τ 不换模型。<b>融合后额外弹药</b>：可借 yudao 知识库做对照组（同一份 PDF 两边各检索一次，对比切分质量）。</td></tr>
+  <tr><td>R6</td><td>真实用户运维负担</td><td>中高</td><td>同 v3 §11，不变。</td></tr>
+  <tr><td>R7</td><td>课堂并发打爆额度</td><td>中</td><td>同 v3：全局并发 5 + 每人 20 次/日 + 问答缓存。yudao 模型管理天然多 Key，可申请两个 Key 轮换。</td></tr>
+  <tr><td>R8</td><td>AI 供应商单点 / 演示翻车</td><td>中</td><td>同 v3：AiClient 抽象（Spring AI ChatModel 本身就是抽象）+ 预生成快照 + 录屏兜底 + 12/29 彩排。</td></tr>
+</table>
+
+<!-- ================= 九、开工清单 ================= -->
+<h2 id="s9">九、开工清单（重写，替代 v3 §16）</h2>
+
+<div class="card">
+<h3>Day 1（11/24，验证日——别写业务代码）</h3>
+<ul>
+  <li>① MySQL 5.7 新建库 → 导入 <span class="path">sql/mysql/</span> 脚本 → 记录并修复所有报错（R1）。种子：管理员账号。</li>
+  <li>② 启动 Redis 3.2 → 启动 yudao-server → 观察 Redisson 是否正常连接、登录/字典/菜单接口是否可用（R2）。失败立即执行预案 A/B，<b>不要恋战超过半天</b>。</li>
+  <li>③ 管理端 pnpm install + dev 起来，确认本机有 pnpm ≥8.6；登录走通。</li>
+  <li>④ DashScope Key 落到模型管理（AI Key 表）+ application-local.yaml，.gitignore 检查。</li>
+</ul>
+<h3>Day 2（融合日）</h3>
+<ul>
+  <li>① 建 <code>yudao-module-edu</code> 模块（照 yudao-module-ai 的结构抄骨架），注册进 yudao-server。</li>
+  <li>② 教育 17 张表 DDL（含 material_chunk / index_meta，按 v3 §5 约束）→ codegen 生成 course/chapter/kp CRUD。</li>
+  <li>③ STUDENT 角色与班级扩展表、三角色菜单隔离。</li>
+</ul>
+<h3>Day 3–4（业务骨架）</h3>
+<ul>
+  <li>教师建课→章节→知识点页面（管理端新增 edu 目录）；学生只见本班课程；<b>归属条件写进 SQL</b> 逐接口自查。</li>
+</ul>
+<h3>Day 5（别跳）</h3>
+<ul>
+  <li>CourseIndex + checkpoint + <b>VectorBenchmarkTest</b>：1k / 3k / 10k 三档 P50/P95 写进 README。后面所有"够不够快"都引这组数字。</li>
+</ul>
+<h3>Day 8</h3>
+<ul>
+  <li>上传真实课程 PDF → 自研解析（带页码）→ 切分 → embedding → EduVectorStore 接入 → 5 题验证命中与页码回填，之后才开始做答。</li>
+</ul>
+<h3>里程碑不变</h3>
+<ul>
+  <li><b>12/13 Gate 1</b>（RAG 达标线）· <b>12/18 冻结</b> · <b>12/21–23 灰度</b> · <b>12/29 彩排</b> · <b>12/30 交付</b>。</li>
+</ul>
+</div>
+
+<!-- ================= 十、遗留问题 ================= -->
+<h2 id="s10">十、遗留问题与建议追问</h2>
+<ul>
+  <li><b>quiz 表结构细节未逐字段核对</b>：改造前需花半天对照 quizquestion/quizrecord 的 DO 字段与 v3 §8 的 question_bank/answer_record 差异，决定是"扩列"还是"迁移"。建议放进 Day 2。</li>
+  <li><b>简历模块 Word 导出的具体实现未深查</b>（poi 还是其他）：W4 开始前先读 <span class="path">service/AiResumeExport/</span>，能复用就不引 poi-tl。</li>
+  <li><b>两个仓库要不要收编进比赛仓库</b>：建议教育代码全部放在 fork 出来的 yudao 仓库新分支（如 <code>feature/edu</code>），上游 commit b3416dd4c1 之后不再 pull——锁版本就是最好的稳定性策略。管理端同理。</li>
+  <li><b>pnpm 是否已装</b>：管理端要求 pnpm ≥8.6，v3 §14 环境实测没测这项，Day 1 补。</li>
+</ul>
+
+<div class="foot">
+  评审结论：融合方案成立 · v3 核心设计（三层向量检索 / 阈值校准 / 两道 Gate）全部保留 · 本报告基于两仓库实码核验，路径均可回溯<br>
+  生成：2026-11-23 21:00 · 下一步建议：确认本报告结论 → 按 §9 Day 1 清单开工
+</div>
+
+</div>
+</body>
+</html>

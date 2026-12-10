@@ -1,0 +1,42 @@
+# 隐私 / 凭据 / 运行时数据 — 严禁入库
+yxy-account.json
+yxy-token.txt
+yxy-token.bak
+yxy-subtokens.json
+yxy-history.jsonl
+yxy-monitor.json
+yxy-monitor-state.json
+yxy-msgdetail.json
+yxy-fullset.json
+yxy-grabstats.jsonl
+yxy-xk-api.json
+st_tmp.json
+
+# 校园 App 解包临时文件（版权与体积原因，不上传）
+st_tmp_*
+
+# 大体积二进制与媒体（bin/ 为 cloudflared.exe 等下载件）
+bin/
+*.exe
+*.mp4
+
+# 系统杂项
+Thumbs.db
+.DS_Store
+
+# ===== 隐藏目录（会话凭据/本地工具数据，严禁入库）=====
+# .chrome-profile：自动化用的 Chrome 配置，含校园系统 cookies/登录会话（199MB）
+.chrome-profile/
+# .workbuddy：本地工作记忆与工具数据
+.workbuddy/
+# .zcode：本地工具配置
+.zcode/
+
+# 日志
+*.log
+
+# 归档
+archive/
+
+# 依赖
+node_modules/

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>元小 · 子账号登录与抢活动链路审计报告</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#1a1d21; --ink2:#4a5158; --ink3:#828b94;
+    --line:#e3e6ea; --brand:#1d4ed8; --brand-soft:#eef2ff;
+    --p0:#c0392b; --p0-soft:#fdf0ee;
+    --p1:#c2760a; --p1-soft:#fdf6ec;
+    --p2:#4b5563; --p2-soft:#f3f4f6;
+    --ok:#0f7b4f; --ok-soft:#eaf6f0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px; line-height:1.75; padding:40px 20px 80px;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+
+  /* header */
+  .hd{
+    background:linear-gradient(135deg,#1e293b,#1d4ed8 130%);
+    color:#fff;border-radius:16px;padding:34px 36px;margin-bottom:22px;
+    box-shadow:0 12px 30px -18px rgba(29,78,216,.6);
+  }
+  .hd .kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;opacity:.72;margin-bottom:10px}
+  .hd h1{font-size:27px;font-weight:700;letter-spacing:-.01em;line-height:1.35}
+  .hd .sub{margin-top:12px;font-size:13.5px;opacity:.85;display:flex;flex-wrap:wrap;gap:8px 22px}
+  .hd .sub b{font-weight:600;opacity:1}
+
+  /* verdict */
+  .verdict{
+    background:var(--card);border:1px solid var(--line);border-left:4px solid var(--p0);
+    border-radius:10px;padding:20px 24px;margin-bottom:22px;
+  }
+  .verdict h2{font-size:15px;font-weight:700;margin-bottom:8px;color:var(--p0)}
+  .verdict p{color:var(--ink2);font-size:14.5px}
+  .verdict p+p{margin-top:8px}
+
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .stat .n{font-size:26px;font-weight:700;line-height:1.1;letter-spacing:-.02em}
+  .stat .l{font-size:12px;color:var(--ink3);margin-top:6px}
+  .stat.p0 .n{color:var(--p0)} .stat.p1 .n{color:var(--p1)} .stat.p2 .n{color:var(--p2)}
+  .stat.ok .n{color:var(--ok);font-size:19px}
+
+  /* live snapshot */
+  .snap{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-bottom:30px}
+  .snap h2{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .snap h2::before{content:"";width:3px;height:15px;background:var(--brand);border-radius:2px}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;font-size:14px}
+  .kv dt{color:var(--ink3)}
+  .kv dd{color:var(--ink)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600;vertical-align:1px}
+  .tag.bad{background:var(--p0-soft);color:var(--p0)}
+  .tag.warn{background:var(--p1-soft);color:var(--p1)}
+  .tag.good{background:var(--ok-soft);color:var(--ok)}
+  code{
+    font-family:"SFMono-Regular",Consolas,"Cascadia Mono",monospace;
+    font-size:12.8px;background:#eef1f5;color:#1f3a5f;
+    padding:1.5px 6px;border-radius:4px;white-space:nowrap;
+  }
+  code.blk{display:block;white-space:pre-wrap;padding:10px 12px;line-height:1.65;margin:8px 0;border-radius:6px;background:#f2f5f9}
+
+  /* section */
+  .sec{margin-bottom:34px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .sec-h .badge{font-size:12px;font-weight:700;color:#fff;padding:2px 9px;border-radius:6px;letter-spacing:.03em}
+  .sec-h.p0 .badge{background:var(--p0)} .sec-h.p1 .badge{background:var(--p1)} .sec-h.p2 .badge{background:var(--p2)}
+  .sec-h h2{font-size:18px;font-weight:700;letter-spacing:-.01em}
+  .sec-h .cnt{font-size:13px;color:var(--ink3);margin-left:auto}
+
+  /* finding */
+  .f{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+  .f-h{display:flex;gap:12px;padding:16px 22px;align-items:flex-start;border-bottom:1px solid var(--line)}
+  .f.p0 .f-h{background:var(--p0-soft)} .f.p1 .f-h{background:var(--p1-soft)} .f.p2 .f-h{background:var(--p2-soft)}
+  .f-no{
+    flex:none;font-family:"SFMono-Regular",Consolas,monospace;font-size:12px;font-weight:700;
+    width:30px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:5px;
+    background:#fff;color:var(--ink2);border:1px solid rgba(0,0,0,.08);margin-top:2px;
+  }
+  .f-t{font-size:15.5px;font-weight:650;line-height:1.5;flex:1}
+  .f-t .loc{display:block;font-size:12px;font-weight:400;color:var(--ink3);margin-top:3px;font-family:"SFMono-Regular",Consolas,monospace}
+  .f-b{padding:16px 22px 18px}
+  .row{display:grid;grid-template-columns:64px 1fr;gap:4px 14px;font-size:14.2px;margin-bottom:10px}
+  .row .k{color:var(--ink3);font-size:12.5px;padding-top:2px;letter-spacing:.02em}
+  .row .v{color:var(--ink2)}
+  .row .v b{color:var(--ink);font-weight:600}
+  .row.fix .v{color:var(--ink)}
+  .fixbox{background:#f7f9fc;border:1px solid #e6ebf2;border-radius:8px;padding:12px 14px;margin-top:2px}
+  .fixbox ol,.fixbox ul{margin:0 0 0 18px}
+  .fixbox li{margin:5px 0;color:var(--ink2);font-size:14.2px}
+  .fixbox li b{color:var(--ink)}
+  .fixbox li:last-child{margin-bottom:0}
+
+  /* roadmap */
+  .road{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:34px}
+  .ph{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .ph .n{font-size:11.5px;font-weight:700;letter-spacing:.1em;color:var(--brand);text-transform:uppercase}
+  .ph h3{font-size:15px;font-weight:700;margin:6px 0 4px}
+  .ph .d{font-size:12.5px;color:var(--ink3);margin-bottom:12px}
+  .ph ul{margin:0 0 0 16px}
+  .ph li{font-size:13.5px;color:var(--ink2);margin:5px 0}
+
+  /* table */
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:13.8px;border:1px solid var(--line)}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f0f3f7;font-size:12.5px;font-weight:650;color:var(--ink2);letter-spacing:.02em}
+  tr:last-child td{border-bottom:none}
+  td code{font-size:12px}
+
+  .foot{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3);line-height:1.8}
+
+  @media(max-width:760px){
+    body{padding:22px 12px 60px}
+    .hd{padding:24px 20px} .hd h1{font-size:21px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .road{grid-template-columns:1fr}
+    .kv{grid-template-columns:1fr}
+    .row{grid-template-columns:1fr;gap:2px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hd">
+    <div class="kicker">Security &amp; Reliability Audit</div>
+    <h1>子账号登录与抢活动链路 · 代码审计报告</h1>
+    <div class="sub">
+      <span>审计对象 <b>yxy-server.mjs</b>（3173 行）</span>
+      <span>范围 <b>多账号模块 / 抢报引擎 / 监控调度 / 登录互斥</b></span>
+      <span>日期 <b>2026-10-27</b></span>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <h2>结论</h2>
+    <p>链路骨架是通的，但存在 <b>6 个 P0 级缺陷会直接导致「抢不到」</b>，其中 3 个属于「必现」级别：开抢瞬间被判「不在报名时间」后全账号放弃、非 404 错误下 deadline 活锁永不退出、所有学校请求无超时。</p>
+    <p>另外发现 1 个<b>配置层面的静默失效</b>：子账号当前处于禁用状态，实际只有主账号参与抢报，但推送文案仍会显示「全部账号成功」，形成误导。</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="n">18</div><div class="l">缺陷总数</div></div>
+    <div class="stat p0"><div class="n">6</div><div class="l">P0 抢不到 / 失控</div></div>
+    <div class="stat p1"><div class="n">5</div><div class="l">P1 登录失败 / 风控</div></div>
+    <div class="stat p2"><div class="n">7</div><div class="l">P2 配置 / 安全</div></div>
+  </div>
+
+  <div class="snap">
+    <h2>当前运行时实测快照</h2>
+    <dl class="kv">
+      <dt>子账号配置</dt>
+      <dd>1 个：<code>2650316204</code>（备注 zbh）　<span class="tag bad">enabled = false</span></dd>
+      <dt>残留 token</dt>
+      <dd><code>yxy-subtokens.json</code> 仍保留该账号 32 字符 token　<span class="tag warn">禁用未清 token</span></dd>
+      <dt>密码存储</dt>
+      <dd><code>yxy-monitor.json</code> 中 <code>accounts[].mm</code> 为 10 位明文　<span class="tag bad">明文落盘</span></dd>
+      <dt>实际参与抢报</dt>
+      <dd><b>仅主账号 1 个</b>（<code>runGrab</code> 中 <code>enabled === false</code> 直接跳过）　<span class="tag bad">与预期不符</span></dd>
+      <dt>抢报参数</dt>
+      <dd><code>grabIntervalMs=180</code>　<code>grabDurationSec=180</code>　<code>grabBurst=4</code>　<code>chaseWindowMin=2</code></dd>
+      <dt>burst 生效情况</dt>
+      <dd><code>grabBurst</code> 在代码中被硬编码 <code>const burst = 4</code> 覆盖且<b>从未被引用</b>　<span class="tag bad">配置无效</span></dd>
+    </dl>
+  </div>
+
+  <!-- ============ P0 ============ -->
+  <div class="sec">
+    <div class="sec-h p0"><span class="badge">P0</span><h2>致命级 · 直接导致抢不到</h2><span class="cnt">6 项</span></div>
+
+    <div class="f p0">
+      <div class="f-h"><div class="f-no">01</div><div class="f-t">「不在报名时间」被当成终态，开门瞬间全账号放弃<span class="loc">L878 fatal() / L912 round()</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>fatal()</code> 的正则包含 <code>不在报名时间</code>。黄金风暴第一轮在 <code>bmT</code> 精确时刻发出，但学校侧真正开放通常有 0.3–3 秒延迟，叠加时钟校准误差，首轮极大概率返回「不在报名时间」→ 命中 <code>fatal</code> → <code>a.done = true</code> → <b>所有账号一起退出</b>，<code>runGrab</code> 立即结束并推送「⚠️ 抢报结束」。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">这是最致命的一条。<b>v15 的追抢窗口只解决了「发现太晚」，完全没解决「开火太早」</b>。开火越准，反而越容易在第一毫秒被判死。相当于枪法越准、越容易空枪后收工。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>把 <code>不在报名时间</code> 从 <code>fatal()</code> 中<b>移除</b>，单独判定为软状态 <code>notOpen</code>。</li>
+            <li><code>fatal()</code> 只保留真正不可逆的四类：<code>重复/已报名</code>、<code>活动不存在</code>、<code>报名已结束</code>、<code>时间冲突</code>。</li>
+            <li><code>notOpen</code> 进入<b>预热重试</b>：间隔 60–100ms、持续 20 秒、不计入失败，超时后才降级为常规轮询。</li>
+            <li>只有 <code>notOpen</code> 连续出现超过 60 秒，才允许标记 <code>done</code>（防止对根本没开放的活动空转）。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p0">
+      <div class="f-h"><div class="f-no">02</div><div class="f-t">deadline 活锁：非 404 错误时每轮 +3 分钟，循环永不退出<span class="loc">L937 runGrab 主循环</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code class="blk">if (consecutive404 === 0 &amp;&amp; n &gt; 3) { deadline = Math.max(deadline, Date.now() + 3*60_000); }</code>只要本轮消息不是 404，就把截止时间往后推 3 分钟。只要有 <b>任意一个</b>账号已 <code>done</code>（如「名额已满」），其余账号返回「报名未开始」这类非 404 消息，<code>consecutive404</code> 恒为 0，<b>每 180ms 就续命 3 分钟</b>，永远跑不完。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">单活动可无限占用引擎、无限发请求；<code>grabStatus</code> 永远 <code>running</code>，<code>notified</code> 已置 1 导致该活动后续不再被正常调度；多活动叠加会直接触发学校限流，<b>连带拖死其他正常活动</b>。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>延期改为<b>一次性</b>：引入 <code>let extended = false</code>，仅在首次进入 404 退避时延长一次。</li>
+            <li>增加硬上限 <code>hardDeadline = start + grabDurationSec*1000 + 300_000</code>，任何延期不得突破。</li>
+            <li>延期条件收紧为：<b>确实处于报名窗口内</b>（<code>now &lt; bmEnd</code>）<b>且没有任何账号收到满员/终态</b>。</li>
+            <li>循环退出后务必清理 <code>grabStatus</code>，避免状态卡在 running。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p0">
+      <div class="f-h"><div class="f-no">03</div><div class="f-t">所有学校请求无超时，一次挂起吃掉整个黄金窗口<span class="loc">L97 api() / L116 whoami() / L883 grabOnce()</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>api()</code> 与 <code>whoami()</code> 的 <code>fetch</code> <b>既无 <code>AbortSignal.timeout</code>，也无重试</b>。Node 22 的 undici 默认 headersTimeout 为 300 秒。学校接口在开抢瞬间最容易被瞬时打满，一个请求挂住 → <code>Promise.all</code> 整轮阻塞 → 后续 9 轮风暴全部排队等待，<b>1.6 秒黄金窗口彻底报废</b>。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">比 P0-01 更隐蔽：日志上看不出报错，只看到「风暴第 1 轮」然后长时间空白，最后推送超时失败。用户会误判为「学校不给名额」。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>给 <code>api()</code> 增加 <code>timeout</code> 参数，内部用 <code>AbortSignal.timeout(ms)</code>：<b>抢报路径 1200ms</b>，列表/详情 8000ms。</li>
+            <li>抢报改为<b>竞速</b>而非等待：<code>Promise.race([grabOnce(), sleep(1200).then(()=&gt;({ok:false,msg:'timeout'}))])</code>，超时即视为本轮失败，<b>绝不阻塞后续轮次</b>。</li>
+            <li>风暴轮次改为「发射即忘 + 独立收集」，不要 <code>await</code> 整轮结果才进下一轮。</li>
+            <li><code>whoami()</code> 单独加 1500ms 超时（它会被 <code>subAccountsReady</code> 在开抢路径上调用）。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p0">
+      <div class="f-h"><div class="f-no">04</div><div class="f-t">开抢前串行 whoami 探测，白送 300–900ms 黄金时间<span class="loc">L895 runGrab / L131-140 subAccountsReady</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>subAccountsReady()</code> 内部是 <code>for</code> + <code>await whoami()</code> <b>串行</b>，N 个子账号就是 N 次完整 RTT。而它被调用在 <code>runGrab</code> 的第一行，<code>runGrab</code> 又是 <code>runGrabAt</code> 在 <b>开门那一刻</b>才调用（L1279）—— 正好落在黄金窗口内。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">3 个子账号 = 0.5–1 秒纯等待。黄金风暴总共只有 900ms，等于<b>把风暴整段废掉，直接从常规轮询开始</b>。这是「多账号反而更抢不到」的核心原因之一。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>账号组在<b>预约预热阶段</b>构建：<code>runGrabAt</code> 的 10 秒预热块（L1259-1268）里并发探测并缓存到 <code>acctCache</code>。</li>
+            <li><code>runGrab</code> 直接读缓存，<b>不在开抢路径上做任何网络探测</b>。</li>
+            <li>若缓存为空，用旧 token <b>直接硬上</b>，让 <code>round()</code> 自己发现失效，绝不阻塞。</li>
+            <li><code>subAccountsReady</code> 改 <code>Promise.all</code> + 5 分钟 TTL，顺带修复 <code>GET /api/accounts</code> 每次刷新页面都串行探测导致的卡顿。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p0">
+      <div class="f-h"><div class="f-no">05</div><div class="f-t">失效子账号被静默剔除，推送谎报「全部成功」<span class="loc">L895 / L964-969 grabFinish</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>for (const s of await subAccountsReady()) if (s.valid) accts.push(...)</code> —— 失效或禁用的账号<b>根本不进入 accts</b>。而 <code>grabFinish</code> 的分母正是 <code>accts.length</code>，于是 3 个账号只有 2 个能抢时，推送写的是「全部 2 个账号报名成功」。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v"><b>这是最危险的误导</b>。你当前就是这个状态：1 个子账号被禁用，实际只有主账号在抢，但你会收到「全部 1 个账号成功」，直到活动当天刷不出名额才发现少抢了一个号。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li><code>accts</code> 保留<b>期望账号全集</b>，失效账号标记 <code>skip:true, reason:'登录失效'</code>。</li>
+            <li>推送文案改为三段式：<b>成功 X / 参与 Y / 未参与 Z（原因）</b>。</li>
+            <li>未参与账号在<b>开抢前 5 分钟</b>单独告警并触发重登，而不是等抢报时才发现。</li>
+            <li><code>snap()</code> 快照同步展示跳过原因，页面「抢报详情」能看到谁没上。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p0">
+      <div class="f-h"><div class="f-no">06</div><div class="f-t">子账号 token 永不续期，只在监控启动时准备一次<span class="loc">L1289-1291 startMonitor</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>ensureSubAccountTokens()</code> 仅在 <code>startMonitor()</code> 时调用一次。学校 token 有效期通常 8–24 小时，监控跨夜运行后子账号 token 全部过期，<b>后续所有抢报静默少号</b>，且没有任何告警。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">与 P0-05 叠加成「静默降级」：越到后面越只有主账号在抢，而你完全不知情。监控跑得越久越不可靠。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>加定时巡检：每 30 分钟并发 <code>whoami</code>（带超时）一次，失效立即 <code>loginSubAccount</code>。</li>
+            <li>重登必须<b>避开抢报窗口</b>：先检查 <code>grabStatus</code> 有无 <code>running</code>、<code>scheduledGrabs</code> 是否有 5 分钟内开抢的任务，有则延后。</li>
+            <li>重登成功后推送一次确认；失败则每 10 分钟重试并告警，避免无限刷日志。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ P1 ============ -->
+  <div class="sec">
+    <div class="sec-h p1"><span class="badge">P1</span><h2>高危级 · 登录失败 / 账号互踢 / 风控</h2><span class="cnt">5 项</span></div>
+
+    <div class="f p1">
+      <div class="f-h"><div class="f-no">07</div><div class="f-t">验证码刷新点错图片（v16 修复漏了一处）<span class="loc">L240 loginSubAccountInner</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v">检测验证码的两处（L197、L244）已改成 <code>filter(w&gt;=h*1.8).pop()</code>，但<b>「点击刷新验证码」这处漏改</b>，仍是 <code>document.querySelector('img[src^="data:image/png"]')</code> —— 取页面上<b>第一个</b> PNG，很可能是 logo 或头像。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">点到错误元素 → 验证码不刷新 → 6 次重试全部复用同一张<b>已过期</b>的图 → 必然 6 次全错 → 子账号登录 100% 失败。这是「登录不上」类问题的直接元凶之一。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>抽一个注入脚本内的 <code>findCapImg()</code> 函数，<b>三处统一使用同一选择器</b>（检测 / 点击刷新 / 等待新图）。</li>
+            <li>刷新后必须校验 <code>src</code> 已变化才算成功，否则再点一次，最多 3 次。</li>
+            <li>刷新失败则改为整页 <code>location.reload()</code> 兜底，而不是继续用旧图硬试。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p1">
+      <div class="f-h"><div class="f-no">08</div><div class="f-t">headless 失败回落 headed 会重启 CDP 浏览器，可能顶掉主账号<span class="loc">L148-151</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v">子账号登录与主账号<b>共用同一个 CDP 浏览器、同一个 xg 页签</b>，靠 L205-211「检测到其他账号登录态就清 localStorage 重载」兜底。<code>ensureCdpBrowser(CDP_PORT, headless, true)</code> 在 headed 模式会重启浏览器进程。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">若学校存在<b>单点互斥</b>（新登录踢掉旧登录），子账号登录成功的一瞬间，主账号 token 可能失效。发生在抢报前 → 主账号直接掉线；发生在抢报中 → 主账号本轮全废。这一点<b>无法从代码验证，必须实测</b>，但设计上就是高风险。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>子账号使用<b>独立浏览器实例 + 独立 <code>--user-data-dir</code></b>，彻底隔离登录态（首选，根治）。</li>
+            <li>无法隔离时，加 <code>grabActive</code> 门闩：<b>抢报运行期间禁止触发子账号登录</b>，登录请求排队等抢报结束。</li>
+            <li>子账号登录成功后<b>立即复检主账号 token</b>，若失效则马上重登主账号，并推送告警。</li>
+            <li>实测方法：主账号登录后，手动登录子账号，再 <code>/auth/info</code> 验主账号 token 是否仍有效 —— 这一步必须做，决定要不要走方案 1。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p1">
+      <div class="f-h"><div class="f-no">09</div><div class="f-t">子账号登录耗时不可控，最坏 7–8 分钟<span class="loc">L188 / L191-248</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v">固定 <code>sleep(13000)</code> + 6 次尝试 ×（20×700ms 等就绪 + 10×800ms 等结果 + 10×400ms 等新码）。单账号最坏约 150 秒，3 个子账号串行 + 全局锁 ≈ 7.5 分钟。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">若在开抢前 10 分钟才启动监控，子账号还在登录流程里，开抢时直接少号；且登录期间的 <code>push</code> 消息会刷屏掩盖真正的抢报结果。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>给单账号登录加<b>总预算 90 秒</b>，超时即放弃本轮并记录原因，不拖累后续账号。</li>
+            <li>把「20 次轮询等登录页就绪」改为<b>事件驱动</b>：一旦检测到验证码图 + 3 个输入框立即继续，不再固定轮询。</li>
+            <li>多子账号登录改<b>并发</b>（各自独立浏览器实例后即可并发），或至少在监控启动时提前到 T-30 分钟。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p1">
+      <div class="f-h"><div class="f-no">10</div><div class="f-t">抢报与登录互不感知（登录有锁，抢报不持锁）<span class="loc">L702-720 withLoginFlow / L886 runGrab</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>withLoginFlow</code> 只串行化<b>登录之间</b>；<code>runGrab</code> 完全不参与这把锁，也不知道有没有登录在进行。两者可随时并发。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">开抢前 30 秒如果恰好触发一次子账号重登，浏览器重启 + 可能的账号互踢，会与抢报正面相撞，结果是「什么都没抢到，日志还全是登录信息」。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>引入 <code>grabActive</code> 计数器：<code>runGrab</code> 进出时增减。</li>
+            <li>登录流程开头 <code>await waitGrabIdle()</code>，抢报运行中则等待（带 5 分钟上限）。</li>
+            <li>反向：<code>runGrab</code> 启动时若 <code>flowBusy</code> 为真，<b>最多等 3 秒</b>，超时就用现有 token 硬上（宁可少一个号，不可错过开门）。</li>
+            <li>两者都要在日志里显式打印「因登录/抢报互斥而等待 X 秒」，便于事后复盘。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="f p1">
+      <div class="f-h"><div class="f-no">11</div><div class="f-t">并发无上限，多账号易触发学校风控<span class="loc">L918-920 burstRounds</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v">风暴固定 10 轮 × N 个账号，全部并发、同一 IP、同一 UA、间隔 90ms。5 个子账号 = 50 请求/0.9 秒。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">学校侧一旦按 IP 或 UA 限流，<b>所有账号一起被拦</b>，反而比单账号更差。且 <code>all404</code> 退避机制在账号数多时更容易失效（见 P2-18）。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v">
+          <div class="fixbox"><ol>
+            <li>子账号数量上限（建议 5），超限在 UI 直接提示。</li>
+            <li>各账号启动<b>错开 20–40ms</b>，避免同一毫秒齐发。</li>
+            <li>总请求预算上限，超出自动降并发。</li>
+            <li>检测到 429 / 「访问频繁」类响应时<b>自动降并发 + 加长间隔</b>，而非继续硬打。</li>
+          </ol></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ P2 ============ -->
+  <div class="sec">
+    <div class="sec-h p2"><span class="badge">P2</span><h2>中低危级 · 配置失效 / 安全 / 可维护性</h2><span class="cnt">7 项</span></div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">12</div><div class="f-t">grabBurst 是假开关，配置项完全无效<span class="loc">L892 / L2827 / L2910</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v">页面上有「风暴并发数」输入框（<code>cBurst</code>），会存进 <code>cfg.grabBurst</code>（当前值 4）。但 <code>runGrab</code> 里是 <code>const burst = 4</code> <b>硬编码</b>，而且这个 <code>burst</code> 变量<b>全文件从未被引用</b>。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">你在页面上把并发数改成 1 或 5，实际行为<b>没有任何变化</b>，永远是 10 轮 × 90ms。属于「看起来能调、其实调不动」的假配置，会误导调优方向。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ul>
+          <li>推荐：让 <code>cfg.grabBurst</code> 真正生效，例如 <code>times = clamp(cfg.grabBurst, 1, 5) * 2</code>，或直接控制并发批大小。</li>
+          <li>备选：从 UI 删除该设置项，避免误导。</li>
+        </ul></div></div></div>
+      </div>
+    </div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">13</div><div class="f-t">死代码 STORM_MS，注释与实际行为不符<span class="loc">L891</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>STORM_MS = 1600</code> 声明后从未使用；注释写「黄金风暴持续 1.6s」，实际 10×90ms = <b>900ms</b>。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">无功能影响，但会让人误判风暴覆盖窗口，后续调参容易踩坑。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ul>
+          <li>按 <code>STORM_MS</code> 动态算轮数：<code>times = Math.floor(STORM_MS / STORM_GAP)</code>，让常量与行为一致。</li>
+          <li>或删除常量并修正注释。</li>
+        </ul></div></div></div>
+      </div>
+    </div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">14</div><div class="f-t">子账号密码明文落盘<span class="loc">L83 saveCfg → yxy-monitor.json</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>cfg.accounts[].mm</code> 以<b>明文</b>写入 <code>yxy-monitor.json</code>（实测确认 10 位明文）。同时 L222 通过 CDP eval 把密码注入页面脚本。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">文件被拷贝、误传网盘或提交仓库即等于<b>全部账号泄露</b>；且密码会在 CDP 通信日志中可见。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ol>
+          <li>用 <code>crypto</code> 做 AES-256-GCM 加密存储，密钥派生自本机标识（机器绑定），文件拷走也解不开。</li>
+          <li>更彻底：<b>不存密码</b>，首次登录后只留 token，密码用完即弃（代价是 token 过期无法自动重登，需权衡）。</li>
+          <li>无论哪种，都要 <code>.gitignore</code> 排除 <code>yxy-*.json</code>，并收紧文件权限。</li>
+        </ol></div></div></div>
+      </div>
+    </div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">15</div><div class="f-t">子账号已报名状态不可知，语义错乱<span class="loc">L912 fatal / L963 grabFinish</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>listActivity</code> 用主账号 token，拿不到子账号的 <code>bmzt</code>。若子账号已报名该活动，<code>signUp</code> 返回「重复报名」→ 命中 <code>fatal</code> → <code>done</code>，但 <code>ok=false</code>。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">快照显示「✅ 之前已报名」，汇总却算作失败并推送「⚠️ 抢报结束」。用户看到自相矛盾的结论，无法判断到底抢没抢到。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ul>
+          <li>命中「重复/已报名」时视为 <code>ok=true</code>（语义：该账号已持有名额）。</li>
+          <li>快照与汇总里用独立状态 <code>already</code> 与真正新抢到的 <code>success</code> 区分展示。</li>
+        </ul></div></div></div>
+      </div>
+    </div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">16</div><div class="f-t">all404 退避判定被已结束账号污染<span class="loc">L927</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>accts.every(a =&gt; /HTTP 404/.test(a.msg))</code> 统计的是<b>全部账号</b>。只要有一个账号 <code>done</code>（msg 是「名额已满」等），<code>all404</code> 永远为 false。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">自适应退避彻底失效，剩余账号以 180ms 间隔持续 404 轰炸，加重限流风险，并让 P0-02 的活锁更容易触发。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ul>
+          <li>只统计<b>未完成账号</b>的消息：<code>const live = accts.filter(a=&gt;!a.done)</code>。</li>
+          <li>若 <code>live</code> 为空则直接跳出循环。</li>
+        </ul></div></div></div>
+      </div>
+    </div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">17</div><div class="f-t">禁用/移除账号不清理残留 token<span class="loc">L2028-2037</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>remove</code> 会清 token，但 <code>toggle</code> 关闭 <code>enabled</code> 时<b>不清</b>。<code>yxy-subtokens.json</code> 里至今留着已禁用账号的 32 字符 token。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">无直接功能影响，但残留凭证扩大泄露面；且重新启用时可能误用过期 token，掩盖真实登录状态。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ul>
+          <li>统一策略：<b>禁用即清 token</b>，重新启用时强制重登。</li>
+          <li>启动时做一次一致性校验，清理所有非 enabled 账号的残留 token。</li>
+        </ul></div></div></div>
+      </div>
+    </div>
+
+    <div class="f p2">
+      <div class="f-h"><div class="f-no">18</div><div class="f-t">死代码 done 变量，登录成功后不会 break<span class="loc">L227 / L239</span></div></div>
+      <div class="f-b">
+        <div class="row"><div class="k">现象</div><div class="v"><code>let done = false</code> 声明后<b>从未被赋值为 true</b>，<code>if (done) break;</code> 是永久不可达代码。</div></div>
+        <div class="row"><div class="k">影响</div><div class="v">当前靠 <code>return info</code> 侥幸逃逸，逻辑能用；但说明这里的状态机是<b>残缺</b>的，一旦后续改动打破这个巧合，就会出现「登录成功却继续重试到 6 次」的怪异行为。</div></div>
+        <div class="row fix"><div class="k">方案</div><div class="v"><div class="fixbox"><ul>
+          <li>删除 <code>done</code>，或改为明确状态机：<code>success / wrongAccount / captchaFail / networkFail</code>。</li>
+          <li>每种状态对应明确动作，而不是依赖 <code>break</code> 位置。</li>
+        </ul></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ roadmap ============ -->
+  <div class="sec">
+    <div class="sec-h"><span class="badge" style="background:var(--brand)">路线</span><h2>修复优先级路线图</h2></div>
+    <div class="road">
+      <div class="ph">
+        <div class="n">Phase 1 · 立即</div>
+        <h3>止损：让抢报能真正打中</h3>
+        <div class="d">不改架构，只修判定与超时</div>
+        <ul>
+          <li>P0-01 fatal 移除「不在报名时间」</li>
+          <li>P0-02 deadline 活锁加硬上限</li>
+          <li>P0-03 抢报请求加 1200ms 超时</li>
+          <li>P0-04 账号组改预热阶段缓存</li>
+          <li>P0-05 推送区分成功/参与/未参与</li>
+        </ul>
+      </div>
+      <div class="ph">
+        <div class="n">Phase 2 · 稳定</div>
+        <h3>让多账号长期可靠</h3>
+        <div class="d">解决「越跑越少号」</div>
+        <ul>
+          <li>P0-06 token 30 分钟巡检续期</li>
+          <li>P1-07 验证码刷新选择器统一</li>
+          <li>P1-08 抢报期间禁登 / 独立实例</li>
+          <li>P1-10 grabActive 双向互斥</li>
+          <li>P1-09 登录加 90s 预算</li>
+        </ul>
+      </div>
+      <div class="ph">
+        <div class="n">Phase 3 · 打磨</div>
+        <h3>配置可信 + 安全合规</h3>
+        <div class="d">消除假开关与明文凭证</div>
+        <ul>
+          <li>P2-12 grabBurst 真正生效</li>
+          <li>P2-14 密码加密存储</li>
+          <li>P2-15/16/17/18 语义与清理</li>
+          <li>P1-11 并发上限与风控退避</li>
+          <li>P2-13 死代码清理</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ verify ============ -->
+  <div class="sec">
+    <div class="sec-h"><span class="badge" style="background:var(--brand)">验证</span><h2>改完怎么验</h2></div>
+    <table>
+      <thead><tr><th style="width:150px">验证项</th><th>方法</th><th style="width:190px">通过标准</th></tr></thead>
+      <tbody>
+        <tr><td>fatal 不误杀</td><td>临时把活动 <code>bmkssj</code> 设为 3 秒后，提前 2 秒触发 <code>runGrab</code></td><td>日志出现「未开放，预热重试」，而非「抢报结束」</td></tr>
+        <tr><td>无活锁</td><td>构造「1 个账号已满 + 1 个账号未开始」场景，观察 10 分钟</td><td>在 <code>grabDurationSec + 5min</code> 内退出，<code>grabStatus</code> 不残留 running</td></tr>
+        <tr><td>超时生效</td><td>用防火墙/DNS 黑洞让 <code>xg.tjise.edu.cn</code> 无响应</td><td>单次请求 ≤1.2s 返回 timeout，风暴轮次继续推进</td></tr>
+        <tr><td>账号组不拖慢</td><td>配 3 个子账号，在 <code>runGrab</code> 首行打时间戳</td><td>从进入到首个请求发出 &lt; 50ms</td></tr>
+        <tr><td>不谎报</td><td>禁用 1 个子账号后抢报</td><td>推送显示「未参与 1（已禁用）」，而非「全部成功」</td></tr>
+        <tr><td>主账号不被踢</td><td>主账号登录后手动登录子账号，再验主账号 token</td><td><code>/auth/info</code> 仍返回主账号 <code>xh</code>（若失败则必须走独立实例方案）</td></tr>
+        <tr><td>验证码刷新</td><td>子账号登录时观察日志中的验证码是否每次不同</td><td>6 次尝试的验证码均不同</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="foot">
+    审计范围：<code>yxy-server.mjs</code> 多账号模块（L123-268）、抢报引擎（L872-979）、监控调度（L981-1281）、登录互斥（L702-720）、账号 API（L2014-2040）、手动/群聊抢报入口（L420-426 / L2079-2087）。<br>
+    本报告仅做代码审计与方案建议，未修改任何代码。P1-08 涉及学校单点登录策略，结论需实测确认。
+  </div>
+
+</div>
+</body>
+</html>
