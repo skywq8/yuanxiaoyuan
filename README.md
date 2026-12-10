@@ -1,0 +1,95 @@
+# 元小 YuanXiaoYuan · 校园活动报名自动化助手
+
+> 面向天津大学软件学院「智慧元小元」平台的校园活动报名工具：Web 控制台 + 定时抢报引擎 + 实时监控 + 群机器人推送，全自动登录（本地 OCR 识别验证码），全程本地运行，凭据 DPAPI 加密落盘。
+
+## 功能一览
+
+| 模块 | 说明 |
+|---|---|
+| **活动抢报引擎** | 报名开放瞬间自动高频提交，支持多活动并行、关键词匹配、冲突检测（时段重叠提前拦住）、服务器时钟校准（按校方时间开抢）、断网退避续抢、fail-full 后自动捡漏 |
+| **Web 工作台** | `start-console.bat` 一键启动，浏览器自动打开控制台：活动时刻表（分组倒计时）、报名计划面板、开报日历、搜索筛选、成绩单、日志 |
+| **实时监控** | 轮询新活动并推送预警、报名开始前倒计时提醒（默认 10 分钟 / 1 分钟）、命中关键词自动抢报 |
+| **群机器人互通** | 企业微信 / 钉钉（加签）/ 飞书 webhook，新活动预警、倒计时提醒、抢报结果实时进群 |
+| **全自动登录** | 本地 OCR 服务识别验证码，无需人工输入；token 自动续期，重启不丢 |
+| **手机遥控** | 配对后手机浏览器查看时刻表与抢报进度，风格与桌面一致 |
+| **开机常驻** | `yxy-setup.mjs autostart` 注册开机自启，watchdog 守护进程保活 |
+
+## 快速开始
+
+```bash
+# 双击启动控制台（浏览器自动打开 http://localhost:8899）
+start-console.bat
+```
+
+1. 打开「设置 → 登录与账号」，填写学号密码（保存到本机，DPAPI 加密），点「一键重新登录」。
+2. 首次使用需阅读并同意《用户协议》《隐私政策》（条款门）。
+3. 群推送（可选）：「设置 → 群机器人推送」填入 webhook 即可。
+
+## 命令行用法（备用）
+
+```bash
+node yxy-grab.mjs list              # 查看近期活动与报名开始时间
+node yxy-grab.mjs grab 关键词        # 开抢前挂机等待，报名一开自动抢
+node yxy-grab.mjs grab A B          # 多活动并行抢，先成功先停
+node yxy-grab.mjs grab A --dry      # 演练模式，只打印不发请求
+
+node yxy-monitor.mjs test           # 验证群机器人通道
+node yxy-monitor.mjs                # 常驻监控（--interval 15 自定义轮询）
+
+node yxy-setup.mjs autostart        # 开机自启监控（unstart 取消）
+```
+
+抢报引擎选项：`--interval` 重试间隔毫秒（默认 200，勿低于 150）、`--duration` 持续时长秒（默认 180）、`--burst` 首轮并发（默认 3）、`--at` 手动指定开抢时间。
+
+## 项目结构
+
+```
+yuan-active/
+├── yxy-server.mjs        # 控制台服务（Web UI + 抢报引擎 + API），版本演进见使用说明
+├── yxy-grab.mjs          # 命令行抢报工具（list / grab / set-token）
+├── yxy-monitor.mjs       # 实时监控 + 群机器人推送
+├── yxy-setup.mjs         # 开机自启配置
+├── yxy-watchdog.mjs      # 进程守护
+├── ocr.py / ocr-server.py# 本地验证码 OCR 服务（Python）
+├── start-console.bat     # 一键启动控制台
+├── start-monitor.bat     # 一键启动监控
+├── yxy-launcher.bat/.exe # 图形化启动器
+├── assets/ icons/        # 界面素材与图标
+├── 使用说明.md            # 详细使用文档（含各版本演进记录）
+└── *.html                # 方案与设计文档（教育平台融合方案等）
+```
+
+## 运行时数据（不入库）
+
+以下文件由程序运行时生成，含凭据与个人数据，已在 `.gitignore` 中排除，**严禁提交**：
+
+- `yxy-account.json` — 登录账号（密码 DPAPI 加密）
+- `yxy-token.txt` / `yxy-subtokens.json` / `yxy-fullset.json` — 登录态 token
+- `yxy-monitor.json` — 监控配置（含群机器人 webhook）
+- `yxy-history.jsonl` / `yxy-grabstats.jsonl` / `yxy-msgdetail.json` / `yxy-monitor-state.json` — 运行历史
+- `.chrome-profile/` — 自动化浏览器配置（含站点会话）
+
+## 技术原理
+
+学校「智慧元小元」的活动报名本质是一次带签名的 HTTP 请求，工具在报名开放瞬间按校准后的服务器时钟高频提交（先到先得）。签名算法与接口细节见[《使用说明.md》](./使用说明.md)。
+
+## 手动取 token（最后备用）
+
+1. 浏览器登录 https://xg.tjise.edu.cn/stu/#/
+2. F12 控制台执行 `localStorage.getItem('xgUniToken')` 并复制
+3. `node yxy-grab.mjs set-token <token>`
+
+## 相关文档
+
+- [使用说明.md](./使用说明.md) — 完整使用文档与版本演进（v2 → v25）
+- [子账号抢报链路审计报告.html](./子账号抢报链路审计报告.html)
+- [签到模块设计方案.html](./签到模块设计方案.html)
+- [教育平台 v3 批改与 yudao 融合评审报告.html](./教育平台v3批改与yudao融合评审报告.html)
+- [教育平台三端融合方案 v3.1（元小用户端）.html](./教育平台三端融合方案v3.1-元小用户端.html) — 规划中的教育平台融合路线：元小作为学生端宿主与统一认证网关
+
+## 注意事项与声明
+
+- token 有效期有限，过期后在控制台点「一键重新登录」即可（全自动）
+- 请保持合理请求频率（默认 200ms 间隔），避免给学校服务器添堵或触发风控
+- 报名成功后建议去 App/网页二次确认，部分活动有后续审核环节
+- **本项目仅供个人学习研究使用，请自行评估学校相关规定，使用者对自身行为负责**
