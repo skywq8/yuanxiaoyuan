@@ -74,7 +74,16 @@ async function ping() {
   try { const r = await fetch(PING_URL, { signal: AbortSignal.timeout(5000) }); return r.ok; } catch { return false; }
 }
 function findNode() {
-  try { if (fs.existsSync('C:\\Users\\WQ\\.workbuddy\\binaries\\node\\versions\\22.22.2\\node.exe')) return 'C:\\Users\\WQ\\.workbuddy\\binaries\\node\\versions\\22.22.2\\node.exe'; } catch { /* */ }
+  // 便携版/安装版优先用内置 runtime，其次环境变量，最后回落到当前 node 进程或 PATH
+  try {
+    const bundled = path.join(__dirname, 'runtime', 'node', 'node.exe');
+    if (fs.existsSync(bundled)) return bundled;
+  } catch { /* 内置 runtime 缺失时继续探测 */ }
+  try {
+    const envNode = String(process.env.YXY_NODE || '').trim();
+    if (envNode && fs.existsSync(envNode)) return envNode;
+  } catch { /* 环境变量非法时继续探测 */ }
+  try { if (process.execPath && fs.existsSync(process.execPath)) return process.execPath; } catch { /* 回落到 PATH 中的 node */ }
   return 'node';
 }
 async function restartServer() {

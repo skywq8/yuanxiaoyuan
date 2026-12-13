@@ -49,7 +49,9 @@ const ALLOW_DIRS = [
   '.agents',
   'contracts',
   'docs',
+  'installer',
   'public',
+  'site',
   'src',
   'tests',
   'tools',
@@ -57,7 +59,7 @@ const ALLOW_DIRS = [
 
 const DENY_BASENAME = /^(yxy-account\.json|yxy-token\..*|yxy-subtokens\.json|yxy-monitor.*\.json|yxy-history\.jsonl|yxy-grabstats\.jsonl|yxy-msgdetail\.json|yxy-fullset\.json|yxy-xk-api\.json|st_tmp.*|.*\.bak-.*|.*\.log|\.yxy-.*|\.env.*)$/i;
 const DENY_DIRS = new Set(['.git', 'node_modules', '.chrome-profile', '.claude', '.workbuddy', '.zcode', 'bin', 'data', 'dist', 'archive', '__pycache__']);
-const ALLOW_EXT = new Set(['.md', '.mjs', '.js', '.json', '.py', '.bat', '.html', '.css', '.txt', '.yaml', '.yml']);
+const ALLOW_EXT = new Set(['.md', '.mjs', '.js', '.json', '.py', '.bat', '.iss', '.html', '.css', '.txt', '.yaml', '.yml']);
 
 const CONTEXT_DOCS_NAME = '_GEMINI_CONTEXT_DOCS.md';
 const CONTEXT_SRC_NAME = '_GEMINI_CONTEXT_SRC.md';

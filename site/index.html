@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>元小元活动助手 · 下载</title>
+<meta name="description" content="天津大学智慧元小元校园活动助手 · 离线下载落地页" />
+<meta name="color-scheme" content="dark" />
+<style>
+  :root {
+    --ink: #000000;
+    --paper: #f5f2ec;
+    --muted: #8d877d;
+    --line: rgba(245, 242, 236, 0.14);
+    --card: rgba(245, 242, 236, 0.035);
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", SimSun, serif;
+    --sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    width: min(1080px, calc(100% - 48px));
+    margin: 0 auto;
+  }
+
+  header.hero {
+    padding: clamp(56px, 10vw, 128px) 0 clamp(32px, 5vw, 56px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .wordmark {
+    font-family: var(--serif);
+    font-size: 13px;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 24px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(34px, 6.4vw, 72px);
+    line-height: 1.12;
+    letter-spacing: 0.01em;
+    margin: 0 0 24px;
+    max-width: 18ch;
+  }
+
+  .lede {
+    max-width: 46ch;
+    margin: 0;
+    color: rgba(245, 242, 236, 0.72);
+    font-size: clamp(15px, 1.6vw, 17px);
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 36px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--paper);
+    font-size: 14px;
+    text-decoration: none;
+    transition: background 160ms ease, border-color 160ms ease, opacity 160ms ease;
+  }
+
+  .btn:hover { background: rgba(245, 242, 236, 0.08); }
+  .btn.primary { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .btn.primary:hover { opacity: 0.88; }
+
+  section { padding: clamp(40px, 6vw, 72px) 0; }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(22px, 2.8vw, 30px);
+    margin: 0;
+  }
+
+  .status {
+    color: var(--muted);
+    font-size: 13px;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+  }
+
+  article.card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+
+  .card h3 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 21px;
+    margin: 0;
+  }
+
+  .card .file {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: -8px 0 0;
+  }
+
+  .card p {
+    margin: 0;
+    color: rgba(245, 242, 236, 0.7);
+    font-size: 14.5px;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .sha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px dashed var(--line);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .sha code {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: rgba(245, 242, 236, 0.62);
+  }
+
+  .copy {
+    flex: none;
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--paper);
+    font-size: 11.5px;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+
+  .copy:hover { background: rgba(245, 242, 236, 0.1); }
+  .copy.done { color: #9fe0b0; border-color: rgba(159, 224, 176, 0.5); }
+
+  .card .btn { align-self: flex-start; margin-top: auto; }
+  .card .btn[aria-disabled="true"] {
+    opacity: 0.4;
+    pointer-events: none;
+    background: transparent;
+    color: var(--paper);
+    border-color: var(--line);
+  }
+
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 24px;
+    border-top: 1px solid var(--line);
+    padding-top: 36px;
+  }
+
+  .notes h4 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 16px;
+    margin: 0 0 6px;
+  }
+
+  .notes p { margin: 0; color: rgba(245, 242, 236, 0.62); font-size: 13.5px; }
+
+  footer {
+    padding: 40px 0 64px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  footer p { margin: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <p class="wordmark">元小元 · Yuan Xiao Yuan</p>
+    <h1>抢下每一个<br />想去的活动</h1>
+    <p class="lede">
+      天津大学智慧元小元校园活动助手：活动监控、自动抢报、二课学分提醒与一码通推送。
+      全部数据留在本机，不上传任何账号与凭据。
+    </p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#downloads">选择安装方式</a>
+      <a class="btn" href="#notes">安全说明</a>
+    </div>
+  </header>
+
+  <section id="downloads">
+    <div class="section-head">
+      <h2>下载</h2>
+      <span class="status" id="manifest-status">清单读取中…</span>
+    </div>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <section id="notes">
+    <div class="section-head">
+      <h2>放心安装</h2>
+    </div>
+    <div class="notes">
+      <div>
+        <h4>凭据不出本机</h4>
+        <p>token 与账号信息仅存放在本机数据目录，安装包与更新包内不含任何账号、密钥、日志或浏览器配置。</p>
+      </div>
+      <div>
+        <h4>下载即可校验</h4>
+        <p>每个安装包旁都附 SHA-256，可先用 <code>certutil -hashfile &lt;文件&gt; SHA256</code> 与页面值比对再运行。</p>
+      </div>
+      <div>
+        <h4>控制台只开本机</h4>
+        <p>Web 控制台只监听 127.0.0.1；手机端访问必须经配对码与受限白名单，不对外暴露端口。</p>
+      </div>
+      <div>
+        <h4>卸载不留残渣</h4>
+        <p>卸载只移除程序文件，本机数据目录保留不动；需要清空时手动删除 <code>%LOCALAPPDATA%\YuanXiaoYuan\data</code>。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>元小元活动助手 · 离线落地页 · 不含外部字体与第三方脚本</p>
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var ARTIFACTS = [
+      {
+        file: 'setup.exe',
+        title: '中文安装版',
+        desc: '一键安装到当前用户目录，自动创建开始菜单与桌面快捷方式，卸载干净。'
+      },
+      {
+        file: 'portable.zip',
+        title: '便携绿色版',
+        desc: '解压即用，不写注册表；换机器时整个文件夹带走，数据与程序同目录。'
+      },
+      {
+        file: 'ocr-sidecar.zip',
+        title: 'OCR 离线组件',
+        desc: '截图取字所需的本地识别组件，按需补充；未安装时自动降级，不影响监控与抢报。'
+      },
+      {
+        file: 'full-bundle.zip',
+        title: '全量整合包',
+        desc: '安装版 + 便携版 + OCR 组件一次打包，适合无网络环境或给同学拷贝。'
+      }
+    ];
+
+    var statusEl = document.getElementById('manifest-status');
+    var cardsEl = document.getElementById('cards');
+
+    function formatSize(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '—';
+      if (bytes < 1024) return bytes + ' B';
+      var mb = bytes / (1024 * 1024);
+      return mb >= 1 ? mb.toFixed(1) + ' MB' : (bytes / 1024).toFixed(0) + ' KB';
+    }
+
+    function joinUrl(base, rel) {
+      if (!rel) return '';
+      if (/^https?:\/\//i.test(rel)) return rel;
+      var cleanBase = String(base || '').replace(/\/+$/, '');
+      var cleanRel = String(rel).replace(/^\/+/, '');
+      return cleanBase ? cleanBase + '/' + cleanRel : cleanRel;
+    }
+
+    function findArtifact(manifest, file) {
+      var list = Array.isArray(manifest && manifest.artifacts) ? manifest.artifacts : [];
+      for (var i = 0; i < list.length; i++) {
+        var item = list[i] || {};
+        var name = String(item.name || '');
+        var rel = String(item.path || item.name || '');
+        if (name === file || rel === file || rel.split('/').pop() === file) return item;
+        if (file === 'setup.exe' && /^yuanxiaoyuan-setup-.*\.exe$/i.test(name || rel.split('/').pop())) return item;
+      }
+      return null;
+    }
+
+    function copyText(text, btn) {
+      function done() {
+        var original = btn.textContent;
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(function () {
+          btn.textContent = original;
+          btn.classList.remove('done');
+        }, 1600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      }
+    }
+
+    function render(manifest) {
+      var version = manifest && manifest.version ? String(manifest.version) : '未知版本';
+      statusEl.textContent = '版本 ' + version + ' · 清单已就绪';
+
+      ARTIFACTS.forEach(function (spec) {
+        var entry = findArtifact(manifest, spec.file);
+        var card = document.createElement('article');
+        card.className = 'card';
+
+        var title = document.createElement('h3');
+        title.textContent = spec.title;
+
+        var file = document.createElement('p');
+        file.className = 'file';
+        file.textContent = (entry && entry.name) ? entry.name : spec.file;
+
+        var desc = document.createElement('p');
+        desc.textContent = spec.desc;
+
+        var meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = entry
+          ? formatSize(entry.size) + ' · ' + (entry.sha256 ? 'SHA-256 已提供' : '无校验值')
+          : '尚未发布';
+
+        var sha = document.createElement('div');
+        sha.className = 'sha';
+        var code = document.createElement('code');
+        code.textContent = entry && entry.sha256 ? entry.sha256 : '—';
+        sha.appendChild(code);
+
+        if (entry && entry.sha256) {
+          var copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'copy';
+          copyBtn.textContent = '复制';
+          copyBtn.addEventListener('click', function () { copyText(entry.sha256, copyBtn); });
+          sha.appendChild(copyBtn);
+        }
+
+        var link = document.createElement('a');
+        link.className = 'btn';
+        if (entry) {
+          link.href = joinUrl(manifest.releaseBaseUrl, entry.name || spec.file);
+          link.textContent = '下载';
+        } else {
+          link.setAttribute('aria-disabled', 'true');
+          link.href = '#';
+          link.textContent = '暂未发布';
+        }
+
+        card.appendChild(title);
+        card.appendChild(file);
+        card.appendChild(desc);
+        card.appendChild(meta);
+        card.appendChild(sha);
+        card.appendChild(link);
+        cardsEl.appendChild(card);
+      });
+    }
+
+    fetch('./manifest.json', { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(render)
+      .catch(function (err) {
+        statusEl.textContent = '清单暂不可用：' + (err && err.message ? err.message : '读取失败');
+        render({ version: '', artifacts: [] });
+      });
+  })();
+</script>
+</body>
+</html>

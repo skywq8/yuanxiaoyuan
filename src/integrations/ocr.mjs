@@ -10,10 +10,13 @@ export const OCR_PORT = 8898;
 export const OCR_URL = `http://127.0.0.1:${OCR_PORT}`;
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const FALLBACK_PY = 'C:/Users/WQ/.workbuddy/binaries/python/envs/default/Scripts/python.exe';
 
 /**
  * 创建 OCR 客户端上下文
+ * 解释器探测优先级（不复用任何本机绝对路径）：
+ *   1) 环境变量 YXY_PY / YXY_OCR_EXE
+ *   2) 应用内置 ocr-sidecar/ocr-server.exe
+ *   3) 系统 PATH 中的 python / python3
  */
 export function createOcrClient({
   appDir = process.cwd(),
@@ -23,16 +26,28 @@ export function createOcrClient({
 } = {}) {
   let ocrCache = { ts: 0, ok: null, pending: null };
 
+  /** 内置 OCR 侧车可执行文件（存在才返回，避免 spawn 不存在的路径） */
+  function resolveSidecarExe() {
+    const envExe = String(process.env.YXY_OCR_EXE || '').trim();
+    if (envExe && fs.existsSync(envExe)) return envExe;
+    const bundled = path.join(appDir, 'ocr-sidecar', 'ocr-server.exe');
+    return fs.existsSync(bundled) ? bundled : '';
+  }
+
   function resolvePython() {
-    return fs.existsSync(FALLBACK_PY) ? FALLBACK_PY : 'python';
+    const envPy = String(process.env.YXY_PY || '').trim();
+    if (envPy && fs.existsSync(envPy)) return envPy;
+    return process.platform === 'win32' ? 'python' : 'python3';
   }
 
   function ensureOcrSidecar(reason = 'auto') {
     const serverScript = path.join(appDir, 'ocr-server.py');
-    if (!fs.existsSync(serverScript)) return false;
+    const sidecarExe = resolveSidecarExe();
+    if (!sidecarExe && !fs.existsSync(serverScript)) return false;
     try {
-      const exe = resolvePython();
-      const child = spawn(exe, [serverScript], {
+      const exe = sidecarExe || resolvePython();
+      const args = sidecarExe ? [] : [serverScript];
+      const child = spawn(exe, args, {
         cwd: appDir,
         detached: true,
         stdio: 'ignore',
@@ -94,6 +109,11 @@ export function createOcrClient({
   }
 
   function probeOcrBg() {
+    // 独立 ocr-sidecar.exe 环境可能未安装系统 Python，命中即视为 OCR 就绪
+    if (resolveSidecarExe()) {
+      ocrCache = { ts: Date.now(), ok: true, pending: null };
+      return true;
+    }
     const env = { ...process.env, CUDA_VISIBLE_DEVICES: '-1' };
     const r = spawnSync(resolvePython(), ['-c', 'import ddddocr'], {
       timeout: 30_000,

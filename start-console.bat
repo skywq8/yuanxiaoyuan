@@ -11,14 +11,24 @@ if not errorlevel 1 goto alreadyRunning
 
 if not exist "%~dp0yxy-server.mjs" goto noServer
 
-set "NODE=C:\Users\WQ\.workbuddy\binaries\node\versions\22.22.2\node.exe"
+rem Node probe: bundled runtime -> YXY_NODE -> PATH
+set "NODE=%~dp0runtime\node\node.exe"
+if not exist "%NODE%" set "NODE=%YXY_NODE%"
 if not exist "%NODE%" set "NODE=node"
 
-set "PY=C:\Users\WQ\.workbuddy\binaries\python\envs\default\Scripts\python.exe"
+rem Python/OCR probe: YXY_PY for ocr.py, bundled exe takes precedence
+set "OCR_EXE=%~dp0ocr-sidecar\ocr-server.exe"
+set "PY=%YXY_PY%"
 if not exist "%PY%" set "PY=python"
 
 netstat -ano | findstr ":8898" | findstr "LISTENING" >nul 2>nul
-if errorlevel 1 start "OCR sidecar" /min "%PY%" "%~dp0ocr-server.py"
+if errorlevel 1 (
+  if exist "%OCR_EXE%" (
+    start "OCR sidecar" /min "%OCR_EXE%"
+  ) else (
+    start "OCR sidecar" /min "%PY%" "%~dp0ocr-server.py"
+  )
+)
 
 echo ==========================================================
 echo  YuanXiaoYuan console

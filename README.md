@@ -47,16 +47,19 @@ node yxy-setup.mjs autostart        # 开机自启监控（unstart 取消）
 yuan-active/
 ├── yxy-server.mjs          # 控制台薄装配入口（≤250 行，仅绑定 127.0.0.1 回环）
 ├── public/                 # Phase 2 独立静态前端（index.html / phone.html / credit-gap.js）
+├── site/                   # Phase 3 精简下载落地页（site/index.html，读取同目录 manifest.json）
+├── installer/              # Phase 3 Inno Setup 中文安装脚本（yuanxiaoyuan.iss）
 ├── src/
-│   ├── core/               # 基础设施（paths / security / clock / storage）
+│   ├── core/               # 基础设施（paths / security / clock / storage / updater）
 │   ├── school/             # 学校接口与多账号（api / accounts）
 │   ├── engine/             # 核心引擎（conflict / grab / monitor）
 │   ├── integrations/       # 外部集成（push / feishu-bot / ocr）
 │   ├── browser/            # 浏览器自动化（cdp / idaas-urp）
 │   └── server/             # HTTP 服务层（phone / routes / routes-campus / diagnostic）
 ├── contracts/school-api/   # 脱敏学校接口契约与 65 路由静态基线
-├── tests/                  # 纯离线 node:test 单元测试（6 套）
-├── tools/                  # code_shape 形态守卫与 Google 云盘同步脚本
+├── tests/                  # 纯离线 node:test 单元测试（8 套）
+├── tools/                  # code_shape 形态守卫、build-release / build-manifest / 云盘同步脚本
+├── docs/RELEASE-GUIDE.md   # Phase 3 打包与分发发布指引
 ├── docs/archive/           # 历史方案 HTML 归档（只读）
 ├── yxy-grab.mjs            # 命令行抢报工具（list / grab / set-token）
 ├── yxy-monitor.mjs         # 实时监控 + 群机器人推送
@@ -75,6 +78,15 @@ yuan-active/
 - **进阶模式折叠**：多账号池、开门散弹、抢跑提前量、回流加密等专业参数默认收拢在「设置 → 进阶模式」下，一键展开。
 - **按学期自填二课学分缺口**：在「成绩单」自行填写目标分数后，活动卡片自动标注「缺 X 分 / 补分」并支持「补分推荐」筛选。
 - **脱敏诊断包导出**：仅限本机回环访问 `GET /api/diagnostic/export`，自动剥离账号、密码、token、webhook 与敏感日志。
+
+## Phase 3 产品化打包与分发
+
+- **零本机绝对路径**：`yxy-watchdog.mjs`、`src/integrations/ocr.mjs`、`start-console.bat`、`yxy-launcher.bat` 统一改为「环境变量 → 内置相对路径 → 系统 PATH」探测，换机器不再报路径错。
+- **SHA-256 校验更新引擎**：`src/core/updater.mjs` 先全量预校验（路径穿越 + 摘要 + 字节数）再原子写入，任一文件校验失败即中止，绝不覆盖本地文件；`manifest.json` 由 `tools/build-manifest.mjs` 生成。
+- **打包编排**：`tools/build-release.mjs` 按严格白名单收集运行文件到 `dist/portable/`（凭据、日志、`.chrome-profile` 一律拒绝），支持 `--dry` 演练与 `portable.zip` 自动压缩。
+- **中文安装版**：`installer/yuanxiaoyuan.iss`（Inno Setup 6）免管理员安装到 `%LOCALAPPDATA%\YuanXiaoYuan`，升级/卸载保留 `data` 用户数据目录。
+- **精简下载落地页**：`site/index.html` 深色纸白风格，零外链字体与重 WebGL，动态读取同目录 `manifest.json` 展示版本、大小与 SHA-256 并支持一键复制。
+- 完整构建与发布步骤见 [docs/RELEASE-GUIDE.md](./docs/RELEASE-GUIDE.md)。
 
 ## 运行时数据（不入库）
 
@@ -99,6 +111,7 @@ yuan-active/
 ## 相关文档
 
 - [使用说明.md](./使用说明.md) — 完整使用文档与版本演进（v2 → v25）
+- [docs/RELEASE-GUIDE.md](./docs/RELEASE-GUIDE.md) — Phase 3 打包、manifest.json 校验与公开分发仓发布指引
 - [子账号抢报链路审计报告.html](./子账号抢报链路审计报告.html)
 - [签到模块设计方案.html](./签到模块设计方案.html)
 - [教育平台 v3 批改与 yudao 融合评审报告.html](./教育平台v3批改与yudao融合评审报告.html)
