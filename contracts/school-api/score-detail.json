@@ -1,0 +1,50 @@
+{
+  "_comment": "脱敏二课学分详情与加减分样例，对齐 yxy-server.mjs L2754-L2768",
+  "_todo_verify": "sxcz/sjxx/sswh 的真实中文类目名需在 Phase 2 实机抓包对照学校 /rjySjcj/detail 与活动 hdlx 返回值后拍板，Phase 1 不改动 /api/report 现有输出",
+  "detail": {
+    "code": 1,
+    "message": "操作成功",
+    "data": {
+      "xm": "测试同学",
+      "gsmc": "软件学院",
+      "xzb": "软工2026-1班",
+      "sxcz": "12.0",
+      "sxczJg": "合格",
+      "sjxx": "8.5",
+      "sjxxJg": "不合格",
+      "jycy": "10.0",
+      "jycyJg": "合格",
+      "sswh": "6.0",
+      "sswhJg": "不合格",
+      "ydjk": "15.0",
+      "ydjkJg": "合格",
+      "jshj": "9.0",
+      "jshjJg": "合格",
+      "zttg": "4.0",
+      "zttgJg": "合格",
+      "xqzj": "3.0",
+      "xqzjJg": "合格",
+      "zf": "67.5"
+    }
+  },
+  "scoreSituation": {
+    "code": 1,
+    "message": "操作成功",
+    "data": {
+      "bonusList": [
+        { "title": "开源软件工程实践沙龙", "type": "sxcz", "score": 1.0, "date": "2026-11-10" }
+      ],
+      "minusList": []
+    }
+  },
+  "currentMappingInServer": {
+    "sxcz": "实践操作",
+    "sjxx": "思想修行",
+    "jycy": "就业创业",
+    "sswh": "社团文化",
+    "ydjk": "运动健康",
+    "jshj": "技术活动",
+    "zttg": "主题活动",
+    "xqzj": "学期总结"
+  }
+}

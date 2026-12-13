@@ -16,13 +16,19 @@ import { spawn, spawnSync } from 'child_process';
 import readline from 'readline';
 import { fileURLToPath } from 'url';
 
+import { resolveDataDir, getDataFiles, migrateLegacyData } from './src/core/paths.mjs';
+import { encryptSecret, decryptSecret } from './src/core/security.mjs';
+import { BASE, STU } from './src/school/api.mjs';
+import { findBrowserExe, CDP_PORT } from './src/browser/cdp.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TOKEN_FILE = path.join(__dirname, 'yxy-token.txt');
-const ACCOUNT_FILE = path.join(__dirname, 'yxy-account.json');
-const PROFILE_DIR = path.join(__dirname, '.chrome-profile');
-const BASE = 'https://xg.tjise.edu.cn/dr/api';
-const STU = 'https://xg.tjise.edu.cn/stu/';
-const DEBUG_PORT = 9222;
+const DATA_DIR = resolveDataDir({ cwd: __dirname });
+migrateLegacyData({ legacyDir: __dirname, dataDir: DATA_DIR });
+const FILES = getDataFiles(DATA_DIR);
+const TOKEN_FILE = FILES.token;
+const ACCOUNT_FILE = FILES.account;
+const PROFILE_DIR = FILES.profile;
+const DEBUG_PORT = CDP_PORT;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('[setup]', ...a);
@@ -85,12 +91,7 @@ async function ensureBrowser() {
     log('复用已开启调试端口的浏览器');
     return;
   } catch { /* 需要新开 */ }
-  const exeCandidates = [
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ];
-  const exe = exeCandidates.find((p) => fs.existsSync(p));
+  const exe = findBrowserExe();
   if (!exe) { console.error('未找到 Chrome/Edge, 请安装后再试'); process.exit(1); }
   chromeProc = spawn(exe, [
     `--remote-debugging-port=${DEBUG_PORT}`,
@@ -167,12 +168,15 @@ async function setupLogin(cdp) {
 }
 
 async function ensureAccount() {
-  if (fs.existsSync(ACCOUNT_FILE)) return JSON.parse(fs.readFileSync(ACCOUNT_FILE, 'utf8'));
+  if (fs.existsSync(ACCOUNT_FILE)) {
+    const acc = JSON.parse(fs.readFileSync(ACCOUNT_FILE, 'utf8'));
+    return { ...acc, mm: decryptSecret(acc.mm) };
+  }
   console.log('首次运行, 请输入学号和密码 (保存在本目录 yxy-account.json, 仅本机使用):');
   const zjh = (await ask('学号: ')).trim();
   const mm = (await ask('密码: ')).trim();
   if (!zjh || !mm) { console.error('学号密码不能为空'); process.exit(1); }
-  fs.writeFileSync(ACCOUNT_FILE, JSON.stringify({ zjh, mm }, null, 2));
+  fs.writeFileSync(ACCOUNT_FILE, JSON.stringify({ zjh, mm: encryptSecret(mm) }, null, 2));
   return { zjh, mm };
 }
 

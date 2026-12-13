@@ -35,12 +35,17 @@ import crypto from 'crypto';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
+import { resolveDataDir, getDataFiles, migrateLegacyData } from './src/core/paths.mjs';
+import { makeSign } from './src/core/clock.mjs';
+import { BASE } from './src/school/api.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TOKEN_FILE = path.join(__dirname, 'yxy-token.txt');
-const CFG_FILE = path.join(__dirname, 'yxy-monitor.json');
-const STATE_FILE = path.join(__dirname, 'yxy-monitor-state.json');
-const BASE = 'https://xg.tjise.edu.cn/dr/api';
-const AES_KEY = Buffer.from('PrWHFY6wDrmtr5TM');
+const DATA_DIR = resolveDataDir({ cwd: __dirname });
+migrateLegacyData({ legacyDir: __dirname, dataDir: DATA_DIR });
+const FILES = getDataFiles(DATA_DIR);
+const TOKEN_FILE = FILES.token;
+const CFG_FILE = FILES.config;
+const STATE_FILE = FILES.state;
 
 const token = () => (fs.existsSync(TOKEN_FILE) ? fs.readFileSync(TOKEN_FILE, 'utf8').trim() : '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,11 +72,7 @@ function loadConfig() {
 }
 
 // ---------- API ----------
-function makeSign(activityId, ts) {
-  const d = crypto.createCipheriv('aes-128-ecb', AES_KEY, null);
-  d.setAutoPadding(true);
-  return Buffer.concat([d.update(`${activityId},${ts}`), d.final()]).toString('hex').toUpperCase();
-}
+// makeSign 已统一复用 src/core/clock.mjs
 
 async function api(pathname, { method = 'GET', body } = {}) {
   const res = await fetch(BASE + pathname, {

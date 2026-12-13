@@ -1,0 +1,31 @@
+{
+  "_comment": "脱敏报名接口响应向量，对齐 yxy-server.mjs L1221-L1224 状态分类",
+  "success": [
+    { "code": 1, "message": "报名成功", "data": null }
+  ],
+  "notOpen": [
+    { "code": 0, "message": "当前不在报名时间内" },
+    { "code": 0, "message": "活动报名尚未开始，请稍后再试" },
+    { "code": 0, "message": "未开始报名" },
+    { "code": 0, "message": "报名未开始" }
+  ],
+  "isFull": [
+    { "code": 0, "message": "活动报名人数已满" },
+    { "code": 0, "message": "名额满员，请关注后续释放" },
+    { "code": 0, "message": "人数满" }
+  ],
+  "alreadyReg": [
+    { "code": 0, "message": "请勿重复报名" },
+    { "code": 0, "message": "您已经报名该活动" },
+    { "code": 0, "message": "已报名，无需重复提交" }
+  ],
+  "fatal": [
+    { "code": 0, "message": "活动不存在或已下架" },
+    { "code": 0, "message": "报名已结束" },
+    { "code": 0, "message": "与已报名活动时间冲突" }
+  ],
+  "transient": [
+    { "status": 502, "err": "bad_gateway", "message": "HTTP 502" },
+    { "status": 0, "err": "timeout", "message": "请求超时" }
+  ]
+}

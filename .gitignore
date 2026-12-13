@@ -35,8 +35,16 @@ Thumbs.db
 # 日志
 *.log
 
-# 归档
-archive/
+# 归档（仅忽略根目录临时 archive/，docs/archive/ 正常入库）
+/archive/
 
 # 依赖
 node_modules/
+
+# 工程与运行产物
+.claude/
+*.bak-*
+.yxy-watchdog
+.yxy-running
+data/
+dist/

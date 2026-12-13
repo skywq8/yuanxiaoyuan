@@ -12,11 +12,16 @@ import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 
+import { resolveDataDir, getDataFiles, migrateLegacyData } from './src/core/paths.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WLOCK = path.join(__dirname, '.yxy-watchdog');
-const RUNLOCK = path.join(__dirname, '.yxy-running');
+const DATA_DIR = resolveDataDir({ cwd: __dirname });
+migrateLegacyData({ legacyDir: __dirname, dataDir: DATA_DIR });
+const FILES = getDataFiles(DATA_DIR);
+const WLOCK = FILES.watchdogLock;
+const RUNLOCK = FILES.runLock;
 const PING_URL = 'http://127.0.0.1:8899/api/state';
-const CFG = path.join(__dirname, 'yxy-monitor.json');
+const CFG = FILES.config;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log('[' + new Date().toTimeString().slice(0, 8) + ']', ...a);
 
