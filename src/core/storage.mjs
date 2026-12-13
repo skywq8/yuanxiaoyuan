@@ -45,8 +45,11 @@ export const DEFAULT_CFG = {
   qrPushTimes: [],
   termStart: '2026-08-31',
   xkCourses: [],
-  // Phase 2 预留：进阶模式默认折叠（多账号/高频散弹/回流加密/选课抓包）
+  // Phase 2：进阶模式与重动效默认关闭，二课目标由用户按学期自填
   advancedMode: false,
+  showCine: false,
+  showModwall: false,
+  creditGoals: {},
 };
 
 export function maskCfg(c) {

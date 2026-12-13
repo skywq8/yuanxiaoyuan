@@ -49,6 +49,7 @@ const ALLOW_DIRS = [
   '.agents',
   'contracts',
   'docs',
+  'public',
   'src',
   'tests',
   'tools',

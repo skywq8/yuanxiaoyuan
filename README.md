@@ -45,19 +45,36 @@ node yxy-setup.mjs autostart        # 开机自启监控（unstart 取消）
 
 ```
 yuan-active/
-├── yxy-server.mjs        # 控制台服务（Web UI + 抢报引擎 + API），版本演进见使用说明
-├── yxy-grab.mjs          # 命令行抢报工具（list / grab / set-token）
-├── yxy-monitor.mjs       # 实时监控 + 群机器人推送
-├── yxy-setup.mjs         # 开机自启配置
-├── yxy-watchdog.mjs      # 进程守护
-├── ocr.py / ocr-server.py# 本地验证码 OCR 服务（Python）
-├── start-console.bat     # 一键启动控制台
-├── start-monitor.bat     # 一键启动监控
-├── yxy-launcher.bat/.exe # 图形化启动器
-├── assets/ icons/        # 界面素材与图标
-├── 使用说明.md            # 详细使用文档（含各版本演进记录）
-└── *.html                # 方案与设计文档（教育平台融合方案等）
+├── yxy-server.mjs          # 控制台薄装配入口（≤250 行，仅绑定 127.0.0.1 回环）
+├── public/                 # Phase 2 独立静态前端（index.html / phone.html / credit-gap.js）
+├── src/
+│   ├── core/               # 基础设施（paths / security / clock / storage）
+│   ├── school/             # 学校接口与多账号（api / accounts）
+│   ├── engine/             # 核心引擎（conflict / grab / monitor）
+│   ├── integrations/       # 外部集成（push / feishu-bot / ocr）
+│   ├── browser/            # 浏览器自动化（cdp / idaas-urp）
+│   └── server/             # HTTP 服务层（phone / routes / routes-campus / diagnostic）
+├── contracts/school-api/   # 脱敏学校接口契约与 65 路由静态基线
+├── tests/                  # 纯离线 node:test 单元测试（6 套）
+├── tools/                  # code_shape 形态守卫与 Google 云盘同步脚本
+├── docs/archive/           # 历史方案 HTML 归档（只读）
+├── yxy-grab.mjs            # 命令行抢报工具（list / grab / set-token）
+├── yxy-monitor.mjs         # 实时监控 + 群机器人推送
+├── yxy-setup.mjs           # 开机自启配置
+├── yxy-watchdog.mjs        # 进程守护
+├── ocr.py / ocr-server.py  # 本地验证码 OCR 服务（Python）
+├── start-console.bat       # 一键启动控制台
+└── 使用说明.md              # 详细使用文档（含各版本演进记录）
 ```
+
+## Phase 2 体验与治理升级
+
+- **一屏锁定工作台**：默认直达工作台，左栏活动时刻表支持局部滚动与分组折叠，右栏报名计划 `sticky` 固定。
+- **重动效可开关（默认关闭）**：滚动电影开场（`.cine`）与模块导航墙（`.modwall`）完整保留，默认关闭，可在左侧栏一键开启并持久化。
+- **本地/系统字体回退**：移除外网 Google Fonts `@import`，离线/校园网秒开；同步修复 `#fffbfb` 停机卡、`#smsBar` 对比度与 `.conflict-tip` 裁切问题。
+- **进阶模式折叠**：多账号池、开门散弹、抢跑提前量、回流加密等专业参数默认收拢在「设置 → 进阶模式」下，一键展开。
+- **按学期自填二课学分缺口**：在「成绩单」自行填写目标分数后，活动卡片自动标注「缺 X 分 / 补分」并支持「补分推荐」筛选。
+- **脱敏诊断包导出**：仅限本机回环访问 `GET /api/diagnostic/export`，自动剥离账号、密码、token、webhook 与敏感日志。
 
 ## 运行时数据（不入库）
 

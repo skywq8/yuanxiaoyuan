@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
-  "phase": "phase1",
+  "phase": "phase2",
   "srcMaxLines": 650,
   "rootEntryLimits": {
-    "yxy-server.mjs": 3650,
+    "yxy-server.mjs": 250,
     "yxy-grab.mjs": 300,
     "yxy-monitor.mjs": 320,
     "yxy-setup.mjs": 300,
@@ -20,5 +20,5 @@
   "allowedDependencies": [
     "qrcode"
   ],
-  "notes": "Phase 1 暂留 yxy-server.mjs 内联桌面/手机 HTML，过渡行数上限 3650 行；Phase 2 抽离 public/ 后收紧至 250 行。"
+  "notes": "Phase 2 已抽离桌面/手机 HTML 至 public/，yxy-server.mjs 行数上限收紧至 250 行。"
 }

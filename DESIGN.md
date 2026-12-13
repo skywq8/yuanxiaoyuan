@@ -35,9 +35,11 @@
 - 正文无衬线：`--body` — 系统回退 `ui-sans-serif, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`
 - **禁止**在工作台主页面通过外网 `@import` 加载 Google Fonts 阻塞首屏（校园网/离线环境必须秒开）。
 
-## 3. 布局与动效边界（Phase 2 落地）
+## 3. 布局与动效边界（Phase 2 已落地）
 
-- **一屏锁定工作台（默认）**：顶部紧凑倒计时条 + 左栏活动时刻表（局部滚动 + 分组可折叠）+ 右栏 `sticky` 固定报名计划面板。
-- **可开关重动效（默认关闭）**：`.cine` 开场电影与 `.modwall` 模块墙**必须保留**，但默认关闭且支持用户手动开关并持久化。
-- **无障碍与性能**：所有动效必须尊重 `prefers-reduced-motion`；工作台主界面严禁引入 Three.js WebGL 或外链大视频背景；`.act-card` 禁止用 `overflow: hidden` 裁切内部 `.conflict-tip`。
-- **宣传落地页分层**：`Card Tunnel` / `spindle` / `mainframe` 等重动效精华沉淀至独立 `site/` 下载落地页，不拖累抢报主界面。
+- **一屏锁定工作台（默认）**：左栏活动时刻表（`#actList` 局部滚动 + 分组可折叠）+ 右栏 `sticky` 固定报名计划面板。
+- **可开关重动效（默认关闭）**：`.cine` 开场电影与 `.modwall` 模块墙**已完整保留**，默认关闭（`showCine: false` / `showModwall: false`），支持左侧栏一键开关并持久化至 `/api/config`。
+- **对比度与排版修复**：已移除 Google Fonts 外网 `@import`；已清除 `#fffbfb` 硬编码浅底与 `#smsBar` 白字浅底；`.act-card` 已改为 `overflow: visible` 避免裁切 `.conflict-tip`；`<h3>` 窄屏自动换行。
+- **进阶模式与诊断**：专业参数默认收在 `advancedMode: false` 下；本机回环支持 `GET /api/diagnostic/export` 导出脱敏诊断包。
+- **无障碍与性能**：所有动效尊重 `prefers-reduced-motion`；工作台主界面严禁引入 Three.js WebGL 或外链大视频背景。
+- **宣传落地页分层**：`Card Tunnel` / `spindle` / `mainframe` 等重动效精华沉淀至独立 `site/` 下载落地页（Phase 3），不拖累抢报主界面。

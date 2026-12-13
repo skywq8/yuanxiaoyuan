@@ -12,6 +12,7 @@ import { isMask, lanUrl } from '../core/storage.mjs';
 import { STU } from '../school/api.mjs';
 import { createPhoneService, DENIED_REMOTE } from './phone.mjs';
 import { createCampusRoutes } from './routes-campus.mjs';
+import { buildDiagnosticBundle } from './diagnostic.mjs';
 
 /**
  * 创建 HTTP 服务器
@@ -432,6 +433,17 @@ export function createHttpServer({
       grabEngine.grabStatus[id] = { state: 'success', msg: '演练完成（未发真实请求）', ts: Date.now() };
       return { ok: true, id, dry: true };
     },
+    'GET /api/diagnostic/export': async () => ({
+      ok: true,
+      ...buildDiagnosticBundle({
+        storage,
+        monitor,
+        clockOffset: getClockOffset(),
+        clockCalibratedAt: getClockCalibratedAt(),
+        routeCount: Object.keys(routes).length,
+        appVersion: 'phase2',
+      }),
+    }),
     'GET /api/sysinfo': async () => ({
       ok: true,
       node: process.versions.node,
@@ -525,6 +537,30 @@ export function createHttpServer({
       } catch { res.writeHead(404); res.end(); }
       return;
     }
+    if (req.method === 'GET' && (u.pathname === '/credit-gap.js' || u.pathname.startsWith('/public/'))) {
+      const publicDir = path.resolve(appDir, 'public');
+      const rel = u.pathname === '/credit-gap.js' ? 'credit-gap.js' : u.pathname.slice(8);
+      const mimeMap = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'application/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+        '.woff2': 'font/woff2',
+      };
+      const ext = path.extname(rel).toLowerCase();
+      const target = path.resolve(publicDir, rel);
+      if (!mimeMap[ext] || (!target.startsWith(publicDir + path.sep) && target !== publicDir)) {
+        res.writeHead(403); res.end(); return;
+      }
+      try {
+        res.writeHead(200, { 'content-type': mimeMap[ext], 'cache-control': 'no-cache' });
+        res.end(fs.readFileSync(target));
+      } catch { res.writeHead(404); res.end(); }
+      return;
+    }
+
     if (req.method === 'GET' && u.pathname.startsWith('/cine/')) {
       const nm = u.pathname.slice(6).replace(/[^a-zA-Z0-9._-]/g, '');
       try {

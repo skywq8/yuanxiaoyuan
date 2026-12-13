@@ -47,9 +47,14 @@ test('直判路径契约: /api/msg-file 与 /api/calendar.ics 必须存在于 sr
   assert.ok(serverSrc.includes('/api/calendar.ics'), '缺失 /api/calendar.ics 日历订阅路由');
 });
 
-test('前端调用覆盖契约: yxy-server.mjs 内联前端全部 /api/* 调用必须被后端路由覆盖', () => {
-  const curServer = fs.readFileSync(path.join(ROOT, 'yxy-server.mjs'), 'utf8');
-  const feCalls = extractFrontendCalls(curServer);
+test('前端调用覆盖契约: public/ 前端（未抽离前兜底 yxy-server.mjs）全部 /api/* 调用必须被后端路由覆盖', () => {
+  const publicFiles = ['public/index.html', 'public/phone.html', 'public/credit-gap.js']
+    .map((p) => path.join(ROOT, p))
+    .filter((p) => fs.existsSync(p));
+  const feSrc = publicFiles.length
+    ? publicFiles.map((p) => fs.readFileSync(p, 'utf8')).join('\n')
+    : fs.readFileSync(path.join(ROOT, 'yxy-server.mjs'), 'utf8');
+  const feCalls = extractFrontendCalls(feSrc);
   const serverSrc = readServerSources();
   const newRoutePaths = new Set([
     ...extractRouteKeys(serverSrc).map((k) => k.split(' ')[1]),
