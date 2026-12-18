@@ -43,7 +43,9 @@ export function resolveDataDir({
     return String(env.YXY_DATA_DIR).trim();
   }
   const resolvedMode = mode === 'auto'
-    ? (fs.existsSync(path.join(cwd, '.portable')) || fs.existsSync(path.join(cwd, 'yxy-server.mjs')) ? 'portable' : 'installed')
+    ? (fs.existsSync(path.join(cwd, '.installed'))
+      ? 'installed'
+      : (fs.existsSync(path.join(cwd, '.portable')) || fs.existsSync(path.join(cwd, 'yxy-server.mjs')) ? 'portable' : 'installed'))
     : mode;
 
   if (resolvedMode === 'portable') {

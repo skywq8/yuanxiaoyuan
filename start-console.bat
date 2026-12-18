@@ -16,17 +16,27 @@ set "NODE=%~dp0runtime\node\node.exe"
 if not exist "%NODE%" set "NODE=%YXY_NODE%"
 if not exist "%NODE%" set "NODE=node"
 
-rem Python/OCR probe: YXY_PY for ocr.py, bundled exe takes precedence
+rem Python/OCR probe: bundled exe takes precedence; filter out WindowsApps Store stub
 set "OCR_EXE=%~dp0ocr-sidecar\ocr-server.exe"
 set "PY=%YXY_PY%"
 if not exist "%PY%" set "PY=python"
+set "PY_BIN="
+if not exist "%OCR_EXE%" (
+  if exist "%PY%" (
+    set "PY_BIN=%PY%"
+  ) else (
+    for /f "delims=" %%P in ('where "%PY%" 2^>nul ^| findstr /i /v /c:"\WindowsApps"') do (
+      if not defined PY_BIN set "PY_BIN=%%P"
+    )
+  )
+)
 
 netstat -ano | findstr ":8898" | findstr "LISTENING" >nul 2>nul
 if errorlevel 1 (
   if exist "%OCR_EXE%" (
     start "OCR sidecar" /min "%OCR_EXE%"
-  ) else (
-    start "OCR sidecar" /min "%PY%" "%~dp0ocr-server.py"
+  ) else if defined PY_BIN (
+    start "OCR sidecar" /min "%PY_BIN%" "%~dp0ocr-server.py"
   )
 )
 
@@ -63,10 +73,14 @@ exit /b 1
 :doStop
 echo Stopping watchdog and console (ports 8899 / 8898)...
 if exist "%~dp0.yxy-running" del /q "%~dp0.yxy-running" >nul 2>nul
+if exist "%~dp0data\.yxy-running" del /q "%~dp0data\.yxy-running" >nul 2>nul
+if exist "%LOCALAPPDATA%\YuanXiaoYuan\data\.yxy-running" del /q "%LOCALAPPDATA%\YuanXiaoYuan\data\.yxy-running" >nul 2>nul
 taskkill /F /FI "WINDOWTITLE eq YXY Watchdog*" >nul 2>nul
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8899" ^| findstr "LISTENING"') do taskkill /F /PID %%p >nul 2>nul
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8898" ^| findstr "LISTENING"') do taskkill /F /PID %%p >nul 2>nul
 if exist "%~dp0.yxy-watchdog" del /q "%~dp0.yxy-watchdog" >nul 2>nul
+if exist "%~dp0data\.yxy-watchdog" del /q "%~dp0data\.yxy-watchdog" >nul 2>nul
+if exist "%LOCALAPPDATA%\YuanXiaoYuan\data\.yxy-watchdog" del /q "%LOCALAPPDATA%\YuanXiaoYuan\data\.yxy-watchdog" >nul 2>nul
 echo Done.
 timeout /t 2 >nul
 exit /b 0

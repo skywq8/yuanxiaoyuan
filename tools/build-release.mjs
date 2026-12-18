@@ -201,6 +201,7 @@ function main() {
       cwd: PORTABLE,
       stdio: 'inherit',
       windowsHide: true,
+      shell: process.platform === 'win32',
     });
     if (r.status === 0) {
       log('[build] 已安装生产依赖 → dist/portable/node_modules');

@@ -109,11 +109,12 @@ export function createPhoneService({
 
   async function phoneStart(opts = {}) {
     if (PHONE.on || PHONE.starting) return { ok: true, on: PHONE.on, url: PHONE.url, provider: PHONE.provider };
-    const provider = opts?.provider === 'ssh' || (!opts?.provider && storage?.cfg?.phoneTunnel === 'ssh')
+    let provider = opts?.provider === 'ssh' || (!opts?.provider && storage?.cfg?.phoneTunnel === 'ssh')
       ? 'ssh'
       : 'cloudflared';
     if (provider === 'cloudflared' && !fs.existsSync(PHONE.exe)) {
-      return { ok: false, error: '未找到 bin/cloudflared.exe，请先放入 cloudflared 可执行文件' };
+      provider = 'ssh';
+      storage.log('ℹ️ 未检测到 bin/cloudflared.exe，已自动回落至内置 SSH 公网隧道 (localhost.run)');
     }
     PHONE.starting = true;
     PHONE.want = true;
