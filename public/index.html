@@ -1019,8 +1019,11 @@ html.js-rv .card.rv-in{opacity:1;filter:none;transition:opacity .9s ease,filter 
           <div class="tnode-body">
             <div class="card">
               <div id="phoneBody">
-                <p class="hint" style="margin:2px 0 10px">扫码遥控: 人在校外用手机查看进度 / 抢报 / 输验证码 / 重登。经 Cloudflare 临时隧道转发(自带 HTTPS), 手机无需装任何软件。开启后电脑上会显示二维码 + 6 位配对码, 手机扫码再输码即完成配对(会话 8 小时)。关闭后隧道与全部手机会话立即撤销。远程会话为<b>受限白名单</b>: 只能看状态 / 抢报 / 停止 / 取消预约 / 输验证码 / 重登, 改配置等高危操作仅限本机。</p>
-                <button class="btn" id="phoneBtn" onclick="phoneToggle()">开启手机访问</button>
+                <p class="hint" style="margin:2px 0 10px">扫码遥控: 人在校外用手机查看进度 / 抢报 / 输验证码 / 重登。默认经 <b>Cloudflare（cloudflared）</b> 临时隧道转发(自带 HTTPS), 也可切换内置 SSH 隧道备用。开启后电脑上会显示二维码 + 6 位配对码, 手机扫码再输码即完成配对(会话 8 小时)。关闭后隧道与全部手机会话立即撤销。远程会话为<b>受限白名单</b>: 只能看状态 / 抢报 / 停止 / 取消预约 / 输验证码 / 重登, 改配置等高危操作仅限本机。</p>
+                <div class="row" style="align-items:center;gap:8px">
+                  <select id="phoneTunnel" style="max-width:220px"><option value="cloudflared">Cloudflare (cloudflared)</option><option value="ssh">SSH 备用 (localhost.run)</option></select>
+                  <button class="btn" id="phoneBtn" onclick="phoneToggle()">开启手机访问</button>
+                </div>
               </div>
               <div id="phonePanel" style="display:none">
                 <div style="text-align:center;margin:8px 0"><img id="phoneQr" alt="二维码" style="max-width:190px;border-radius:14px;border:1px solid var(--line);background:#fff;padding:8px"></div>
@@ -1031,6 +1034,7 @@ html.js-rv .card.rv-in{opacity:1;filter:none;transition:opacity .9s ease,filter 
                   <button class="btn red" style="flex:1" onclick="phoneToggle()">关闭手机访问</button>
                 </div>
                 <p class="hint" id="phoneStatus" style="margin-top:10px"></p>
+                <p class="hint" style="margin-top:6px">提示：默认使用 *.trycloudflare.com（已启用 HTTP/2 与禁用 ML-KEM 兼容模式）；若边缘建连报错或微信内打不开，请点右上角改用系统浏览器，或切到「SSH 备用 (localhost.run)」。</p>
               </div>
             </div>
           </div>
@@ -1306,8 +1310,13 @@ function render(){
   const sb=document.getElementById('smsBar');
   if(sb){if(st.smsPending){if(sb.style.display==='none'){sb.style.display='';try{if(window.Notification&&Notification.permission==='granted')new Notification('元小元: 需要短信验证码',{body:'查看手机短信, 在页面顶部或飞书群输入验证码'})}catch(e){}}}else{sb.style.display='none'}}
   const ub=$('userBadge');
-  if(st.user){ub.textContent=st.user.xh+' '+st.user.xm;ub.className='badge b-ok';$('uName').textContent=st.user.xh+' '+st.user.xm;$('uClass').textContent=(st.user.xy||'')+' '+(st.user.bj||'');}
-  else{ub.textContent='未登录';ub.className='badge b-err';$('uName').textContent='-';$('uClass').textContent='-';}
+  if(st.user){
+    ub.textContent=st.user.xh+' '+st.user.xm;ub.className='badge b-ok';$('uName').textContent=st.user.xh+' '+st.user.xm;$('uClass').textContent=(st.user.xy||'')+' '+(st.user.bj||'');
+    if(!_wasLoggedIn){_wasLoggedIn=true;_moreLoaded={};const tm=$('tab-more');if(tm&&tm.style.display!=='none')loadMore();}
+  }else{
+    _wasLoggedIn=false;
+    ub.textContent='未登录';ub.className='badge b-err';$('uName').textContent='-';$('uClass').textContent='-';
+  }
   // 时钟徽标
   const cb=$('clockBadge');
   if(st.clock&&st.clock.ok){const d=st.clock.offsetMs||0;cb.textContent='🕐 时钟已校准 ±'+Math.abs(d)+'ms';cb.className='badge '+(Math.abs(d)<1500?'b-ok':'b-warn');cb.title='开抢用的是校准后的服务器时钟(偏差 '+d+'ms), 不依赖你电脑的时间'}else{cb.textContent='🕐 时钟未校准';cb.className='badge b-err';cb.title='启动监控后会自动校准; 校准前不让开始报名, 免得掐错点'}
@@ -1610,7 +1619,7 @@ async function loadSys(){
       ['Node', r.node, r.wsOk],
     ];
     $('sysGrid').innerHTML=items.map(([k,v,ok])=>'<div class="statbox '+g(ok)+'"><div class="k">'+k+'</div><div class="v" title="'+esc(String(v))+'">'+esc(String(v))+'</div></div>').join('');
-    $('sysFiles').innerHTML='<table><tbody>'+r.files.map(f=>'<tr><td>'+f.f+'</td><td style="text-align:right">'+(f.kb?(f.kb+' KB'):'—')+'</td></tr>').join('')+'</tbody></table>';
+    $('sysFiles').innerHTML='<table><tbody>'+r.files.map(f=>'<tr><td>'+esc(f.f)+'</td><td style="text-align:right">'+(f.kb?(f.kb+' KB'):'—')+'</td></tr>').join('')+'</tbody></table>';
     const a=r.grabAgg||{};
     $('gsAgg').innerHTML=[['场次',a.n||0],['胜率',a.winRate==null?'—':a.winRate+'%'],['命中中位',a.medFirstHit==null?'—':a.medFirstHit+'ms'],['延迟P50',a.medLat==null?'—':a.medLat+'ms']].map(([k,v])=>'<div class="statbox good"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('');
     $('gsList').innerHTML=(r.grabList&&r.grabList.length)?('<table><thead><tr><th>时间</th><th>活动</th><th>结果</th><th>命中</th><th>轮次</th><th>延迟P50</th></tr></thead><tbody>'
@@ -1767,9 +1776,10 @@ async function phoneToggle(){
   const turning=$('phonePanel').style.display!=='none';
   const btn=$('phoneBtn');
   btn.disabled=true;
-  btn.textContent=turning?'关闭中…':'启动中… (首次需下载约55MB)';
+  btn.textContent=turning?'关闭中…':'启动中… (正在建立公网 HTTPS 隧道)';
   try{
-    const r=await api(turning?'/api/phone/stop':'/api/phone/start',{});
+    const prov=($('phoneTunnel')&&$('phoneTunnel').value)||'cloudflared';
+    const r=await api(turning?'/api/phone/toggle':'/api/phone/start',turning?{on:false}:{provider:prov});
     if(!r.ok){toast('❌ '+r.error);return}
     toast(turning?'📱 手机访问已关闭':'✅ 手机访问已开启');
   }catch(e){toast('❌ '+e.message)}
@@ -1785,7 +1795,8 @@ async function renderPhonePanel(){
       if(r.qr){$('phoneQr').src=r.qr;$('phoneQr').style.display='inline-block'}else{$('phoneQr').style.display='none'}
       $('phoneUrl').textContent=r.url||'';
       $('phoneCode').textContent=r.pairCode||'(已配对或已过期)';
-      $('phoneStatus').textContent=r.paired?('当前已配对设备: '+r.paired+' 台'):'尚未有设备配对';
+      const edgeHint=r.edgeError?(' · ⚠️ 隧道边缘未连上: '+r.edgeError):(r.edgeReady?' · 🟢 边缘隧道已连通':' · ⏳ 正在与边缘建连…');
+      $('phoneStatus').textContent=(r.paired?('当前已配对设备: '+r.paired+' 台'):'尚未有设备配对')+edgeHint;
       if(phoneLeftTimer)clearInterval(phoneLeftTimer);
       phoneLeftTimer=setInterval(()=>{
         const left=Math.max(0,r.expire-Date.now());
@@ -1816,13 +1827,14 @@ async function saveGrab(){await api('/api/config',{autoGrabAll:$('cAll').checked
 async function saveMonSet(){await api('/api/config',{pollIntervalSec:Math.max(8,+$('cIv').value||30),backflowProbeSec:Math.max(0,+$('cBfSec').value||0),preNotifyMinutes:$('cPre').value,preAtAll:$('cPreAtAll').value==='1',notifyTimes:$('cNotify').value,qrPushTimes:$('cQrPush')?$('cQrPush').value:'',termStart:$('cTerm')?$('cTerm').value.trim():'',activityReminderMin:+$('cActRemind').value||0});['cIv','cBfSec','cPre','cPreAtAll','cNotify','cQrPush','cTerm','cActRemind'].forEach(i=>dirty.delete(i));toast('✔ 监控参数已保存')}
 // ---- 更多页: 手风琴 + 预取 ----
 var _moreLoaded={};
+var _wasLoggedIn=false;
 function loadMore(){
   if(!_moreLoaded)_moreLoaded={};
   const loaders={pay:loadPayroll,dorm:loadDorm,msg:loadMessages,venue:loadVenues,urp:loadUrp,ms:loadMs,xjh:loadXjh,job:loadJobs};
   for(const k of Object.keys(loaders)){
     if(_moreLoaded[k])continue;
     _moreLoaded[k]=1;
-    try{loaders[k]()}catch(e){console.error('预取模块失败:',k,e)}
+    Promise.resolve().then(()=>loaders[k]()).then(ok=>{if(ok===false)delete _moreLoaded[k];}).catch(e=>{delete _moreLoaded[k];console.error('预取模块失败:',k,e)});
   }
 }
 function moreShow(key){
@@ -1834,11 +1846,12 @@ function moreShow(key){
 }
 async function loadMs(){
   const r=await api('/api/manuscripts');
-  if(!r.ok){$('msBody').textContent='拉取失败';return}
+  if(!r.ok){$('msBody').textContent='拉取失败';return false}
   $('msMeta').textContent='共 '+r.list.length+' 条';
   $('msBody').innerHTML=r.list.length?r.list.map(x=>'<div style="padding:6px 0;border-bottom:1px dashed var(--line)">'
     +'<b>'+esc(x.title)+'</b> <span class="tag">'+esc(x.type)+'</span> '+(x.status==='进行中'?'<span class="tag" style="background:rgba(180,83,9,.12);color:var(--warn)">进行中</span>':'<span class="tag">'+esc(x.status||'-')+'</span>')
     +'<br><span class="hint">学分 '+esc(x.credit)+' · 截止 '+esc(x.deadline||'-')+'</span></div>').join(''):'<p class="hint">暂无投稿记录</p>';
+  return true;
 }
 async function loadUrp(){  if(!window._urpLoaded){window._urpLoaded=1;checkIdaas()}
   const r=await api('/api/urp/timetable'+(window._urpWeek?'?week='+window._urpWeek:''));
@@ -1847,7 +1860,7 @@ async function loadUrp(){  if(!window._urpLoaded){window._urpLoaded=1;checkIdaas
       +'<span style="color:var(--err)">'+esc(r.error||'')+'</span><br><br>'
       +'<button class="btn sm" onclick="testIdaas()">🔑 用账号密码自动登录</button> '
       +'<a class="btn ghost sm" style="text-decoration:none" href="https://idaas.webvpn.tjise.edu.cn/frontend/login#/login" target="_blank">手动登录</a></p>';
-    return;
+    return false;
   }
   window._urpWeek=r.week; window._urpCur=r.currentWeek;
   $('urpMeta').textContent=(r.term?r.term+' · ':'')+'第'+r.week+'周'+(r.allUnits?' · 总学分 '+r.allUnits:'')+(r.currentWeek?' (当前第'+r.currentWeek+'周)':'');
@@ -1883,6 +1896,7 @@ async function loadUrp(){  if(!window._urpLoaded){window._urpLoaded=1;checkIdaas
   html+='</table></div>';
   if(!r.slots||!r.slots.length)html='<p class="hint">第 '+r.week+' 周没有排课</p>';
   $('urpBody').innerHTML=html;
+  return true;
 }
 function shiftUrp(n){
   if(n===0)window._urpWeek=window._urpCur||null; // v33.4: 「本周」直接跳到已知当前教学周(抓不到才走服务端推算)
@@ -1904,31 +1918,36 @@ async function loadProgress(){
 }
 async function loadVenues(){
   const r=await api('/api/venues');
-  if(!r.ok){$('venBody').textContent='拉取失败';return}
+  if(!r.ok){$('venBody').textContent='拉取失败';return false}
   const stt=['⏳ 审核中','✅ 已通过','❌ 未通过'];
   $('venBody').innerHTML=r.list.length?r.list.map(x=>'<div style="padding:6px 0;border-bottom:1px dashed var(--line)"><b>'+esc(x.cdmc||'场地')+'</b> <span class="tag">'+esc(stt[x.shzt]||('状态'+x.shzt))+'</span><br><span class="hint">🕐 '+esc(x.kssj)+' ~ '+esc(x.jssj)+'</span></div>').join(''):'<p class="hint">暂无场地预约记录</p>';
+  return true;
 }
 async function loadXjh(){
   const r=await api('/api/xjh');
-  if(!r.ok){$('xjhBody').textContent='拉取失败';return}
+  if(!r.ok){$('xjhBody').textContent='拉取失败';return false}
   $('xjhMeta').textContent='共 '+r.count+' 场';
   const row=x=>'<div style="padding:6px 0;border-bottom:1px dashed var(--line)"><b>'+esc(x.title)+'</b><br><span class="hint">🕐 '+esc(x.start)+' ~ '+esc(x.end)+' · 📍'+esc(x.place||'待定')+'</span></div>';
   $('xjhBody').innerHTML=(r.upcoming.length?'<p class="hint" style="margin:0">即将举行:</p>'+r.upcoming.map(row).join(''):'')
     +(r.past.length?'<p class="hint" style="margin:6px 0 0">已结束:</p>'+r.past.map(row).join(''):'')
     +(!r.upcoming.length&&!r.past.length?'<p class="hint">暂无宣讲会</p>':'');
+  return true;
 }
 async function loadJobs(){
   const r=await api('/api/jobs');
-  if(!r.ok){$('jobBody').textContent='拉取失败';return}
+  if(!r.ok){$('jobBody').textContent='拉取失败';return false}
   $('jobBody').innerHTML=r.list.length?r.list.map(x=>'<div style="padding:6px 0;border-bottom:1px dashed var(--line)"><b>'+esc(x.gwmc||'岗位')+'</b>'+(x.zt?' <span class="tag">'+esc(x.zt)+'</span>':'')+'<br><span class="hint">'+esc(x.gznr||x.time||'')+'</span></div>').join(''):'<p class="hint">暂无岗位记录 — 新岗位发布时监控会推送提醒</p>';
+  return true;
 }
 async function loadPayroll(){
   const sel=$('payMonth');if(!sel.options.length){
     const m=await api('/api/payroll');
+    if(!m.ok){$('payBody').textContent='拉取失败';return false}
     sel.innerHTML=(m.months||[]).map(x=>'<option>'+x+'</option>').join('');
   }
   const r=await api('/api/payroll?month='+sel.value);
-  if(!r.ok||!r.detail){$('payBody').innerHTML='暂无该月工资数据';$('payMeta').textContent='';return}
+  if(!r.ok){$('payBody').textContent='拉取失败';$('payMeta').textContent='';return false}
+  if(!r.detail){$('payBody').innerHTML='暂无该月工资数据';$('payMeta').textContent='';return true}
   const d=r.detail;
   $('payMeta').textContent=d.xm+' · '+(d.gsmc||'')+' · '+(d.xzb||'');
   const items=[['实发工资',d.sfgz],['基本工资',d.jbgz],['绩效',d.gzjx],['意外险',d.wxyj],['全勤奖',d.qqj],['其他奖扣',d.psbx+' / 扣'+d.sxkk]];
@@ -1942,10 +1961,11 @@ async function loadPayroll(){
         return '<div style="flex:1;text-align:center" title="'+x.month+': '+x.sfgz+'元"><div style="font-size:9px;color:var(--sub)">'+x.sfgz+'</div><div style="background:var(--acc);border-radius:3px 3px 0 0;height:'+w+'px"></div><div style="font-size:9px;color:var(--sub);margin-top:2px">'+x.month.slice(5)+'</div></div>';
       }).join('')+'</div>';
   }
+  return true;
 }
 async function loadMessages(){
   const r=await api('/api/messages');
-  if(!r.ok){$('msgBody').textContent='拉取失败';return}
+  if(!r.ok){$('msgBody').textContent='拉取失败';return false}
   $('msgMeta').textContent='未读 '+r.unread+' / 共 '+r.count+' 条 · 点击消息直接看详情';
   const list=(r.list||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,20);
   window._msgs=list;
@@ -1957,6 +1977,7 @@ async function loadMessages(){
     +(m.desc?'<div class="hint" style="margin-top:2px">'+esc(m.desc)+'</div>':'')
     +'<div id="md_'+i+'" style="display:none;margin-top:6px"></div>'
     +'</div>').join(''):'暂无消息';
+  return true;
 }
 var _msgLoading={};
 async function toggleMsgDetail(i){
@@ -1993,13 +2014,14 @@ async function loadDorm(){
     sel.innerHTML=ms.map(x=>'<option>'+x+'</option>').join('');
   }
   const r=await api('/api/dorm?month='+sel.value);
-  if(!r.ok){$('dormBody').textContent='拉取失败';return}
+  if(!r.ok){$('dormBody').textContent='拉取失败';return false}
   $('dormMeta').textContent=r.month+' · 共 '+r.days+' 天 · 早打卡 '+r.zdCount+' 次 · 晚打卡 '+r.wdCount+' 次';
   $('dormBody').innerHTML='<table><thead><tr><th>日期</th><th>早打卡</th><th>晚打卡</th></tr></thead><tbody>'
     +r.records.map(x=>'<tr><td>'+x.date+'</td>'
       +'<td>'+(x.zdksj?x.zdksj.slice(11)+' ('+(x.zdkzxzt||'')+')':'<span style="color:var(--sub)">未打卡</span>')+'</td>'
       +'<td>'+(x.wdksj?x.wdksj.slice(11)+' ('+(x.wdkzxzt||'')+')':'<span style="color:var(--sub)">未打卡</span>')+'</td></tr>').join('')
     +'</tbody></table>';
+  return true;
 }
 async function loadReport(){
   const r=await api('/api/report');

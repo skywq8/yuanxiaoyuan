@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * 元小元 · 本地控制台薄装配入口（Phase 1 模块化版）
+ * 元小元 · 本地控制台薄装配入口
  *  - 后端职责已拆分至 src/core、src/school、src/engine、src/integrations、src/browser、src/server
- *  - 本文件暂保留内联桌面 HTML 与手机 PHONE_HTML（留待 Phase 2 抽离至 public/）
+ *  - 桌面端与手机端静态页面已抽离至 public/index.html 与 public/phone.html
  *  - 启动时执行独立数据目录解析与旧根目录兼容迁移
  */
 import fs from 'fs';
@@ -49,7 +49,7 @@ const idaasUrp = createIdaasUrpService({ storage, cdpManager, ocrClient });
 let monitorRef = null;
 let grabEngineRef = null;
 
-const pushService = createPushService({ storage, schoolApi, port: PORT });
+const pushService = createPushService({ storage, schoolApi, port: PORT, appDir: __dirname });
 const accountsManager = createAccountsManager({
   storage,
   schoolApi,
@@ -61,6 +61,7 @@ const accountsManager = createAccountsManager({
     ensureCdpBrowser: cdpManager.ensureCdpBrowser,
     cdpTargets: cdpManager.cdpTargets,
     cdpConnect: cdpManager.cdpConnect,
+    runStuLoginFlow: cdpManager.runStuLoginFlow,
   },
   ocrFn: ocrClient.ocr,
   cdpPort: cdpManager.cdpPort,

@@ -18,7 +18,8 @@
     "src/server"
   ],
   "allowedDependencies": [
-    "qrcode"
+    "qrcode",
+    "@larksuiteoapi/node-sdk"
   ],
   "notes": "Phase 2 已抽离桌面/手机 HTML 至 public/，yxy-server.mjs 行数上限收紧至 250 行。"
 }

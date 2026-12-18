@@ -2,16 +2,24 @@
  * 飞书双向长连接机器人（群内指令查询、写操作白名单门控与频率限流提示）
  * @larksuiteoapi/node-sdk 为可选外部依赖，未安装时自动降级不阻塞主服务
  */
+import os from 'os';
+import path from 'path';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
 
 export function loadLark() {
-  try {
-    return require('@larksuiteoapi/node-sdk');
-  } catch {
-    return null;
+  const candidates = [
+    process.env.YXY_LARK_SDK_PATH,
+    '@larksuiteoapi/node-sdk',
+    path.join(os.homedir(), 'node_modules', '@larksuiteoapi', 'node-sdk'),
+  ].filter(Boolean);
+  for (const target of candidates) {
+    try {
+      return require(target);
+    } catch { /* 继续尝试下一个候选路径 */ }
   }
+  return null;
 }
 
 /**

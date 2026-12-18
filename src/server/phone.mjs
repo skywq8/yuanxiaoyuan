@@ -12,6 +12,12 @@ import { getClockCalibratedAt, getClockOffset } from '../core/clock.mjs';
 export const SESSION_TTL = 8 * 3600_000;
 export const DENIED_REMOTE = { ok: false, error: '远程访问未配对: 请在电脑上开启「手机访问」并用配对码绑定会话' };
 
+export function findSshExe() {
+  const winSsh = 'C:\\WINDOWS\\System32\\OpenSSH\\ssh.exe';
+  if (process.platform === 'win32' && fs.existsSync(winSsh)) return winSsh;
+  return 'ssh';
+}
+
 /**
  * 创建手机访问与会话安全管理器
  */
@@ -25,11 +31,16 @@ export function createPhoneService({
   idaasUrp,
   port = 8899,
   getReport = async () => ({ ok: false, error: '未就绪' }),
+  spawnFn = spawn,
+  sshExe = findSshExe(),
 } = {}) {
   const sessions = new Map(); // sid -> { ts, remote }
   const PHONE = {
     on: false,
     url: '',
+    provider: 'cloudflared',
+    edgeReady: false,
+    edgeError: '',
     proc: null,
     starting: false,
     want: false,
@@ -60,6 +71,9 @@ export function createPhoneService({
 
   const isLocalReq = (req) => {
     if (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) return false;
+    // SSH 反向隧道经 127.0.0.1 转发时 socket 也是回环，必须同时校验 Host 为本机回环以防绕过远程白名单
+    const host = String(req.headers.host || '').trim();
+    if (host && !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)) return false;
     const ra = req.socket?.remoteAddress || '';
     return ra === '127.0.0.1' || ra === '::1' || ra === '::ffff:127.0.0.1';
   };
@@ -86,47 +100,112 @@ export function createPhoneService({
     sessions.clear();
     PHONE.on = false;
     PHONE.url = '';
+    PHONE.edgeReady = false;
+    PHONE.edgeError = '';
     PHONE.pairCode = '';
     PHONE.pairExpire = 0;
     storage.log(`📱 手机访问已关闭${reason ? '(' + reason + ')' : ''}${hadSessions ? ', 已配对的手机会话全部撤销' : ''}`);
   }
 
-  async function phoneStart() {
-    if (PHONE.on || PHONE.starting) return { ok: true, on: PHONE.on, url: PHONE.url };
-    if (!fs.existsSync(PHONE.exe)) {
+  async function phoneStart(opts = {}) {
+    if (PHONE.on || PHONE.starting) return { ok: true, on: PHONE.on, url: PHONE.url, provider: PHONE.provider };
+    const provider = opts?.provider === 'ssh' || (!opts?.provider && storage?.cfg?.phoneTunnel === 'ssh')
+      ? 'ssh'
+      : 'cloudflared';
+    if (provider === 'cloudflared' && !fs.existsSync(PHONE.exe)) {
       return { ok: false, error: '未找到 bin/cloudflared.exe，请先放入 cloudflared 可执行文件' };
     }
     PHONE.starting = true;
     PHONE.want = true;
+    PHONE.provider = provider;
+    PHONE.edgeReady = provider === 'ssh';
+    PHONE.edgeError = '';
     try {
-      const proc = spawn(PHONE.exe, ['tunnel', '--url', `http://127.0.0.1:${port}`, '--no-autoupdate'], {
+      const cmd = provider === 'cloudflared' ? PHONE.exe : sshExe;
+      const args = provider === 'cloudflared'
+        ? ['tunnel', '--url', `http://127.0.0.1:${port}`, '--protocol', 'http2', '--edge-ip-version', '4', '--no-autoupdate']
+        : [
+          '-T',
+          '-R', `80:127.0.0.1:${port}`,
+          '-o', 'StrictHostKeyChecking=no',
+          '-o', process.platform === 'win32' ? 'UserKnownHostsFile=NUL' : 'UserKnownHostsFile=/dev/null',
+          '-o', 'ServerAliveInterval=30',
+          '-o', 'ServerAliveCountMax=3',
+          '-o', 'ExitOnForwardFailure=yes',
+          '-o', 'BatchMode=yes',
+          'nokey@localhost.run',
+        ];
+      const urlRe = provider === 'cloudflared'
+        ? /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i
+        : /https:\/\/[a-z0-9][a-z0-9.-]*\.lhr\.life/i;
+      const env = provider === 'cloudflared'
+        ? { ...process.env, GODEBUG: process.env.GODEBUG ? `${process.env.GODEBUG},tlsmlkem=0` : 'tlsmlkem=0' }
+        : process.env;
+
+      const proc = spawnFn(cmd, args, {
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env,
       });
       PHONE.proc = proc;
       phoneNewPairCode();
       const url = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('隧道启动超时')), 25_000);
-        const onData = (buf) => {
-          const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i.exec(String(buf));
-          if (m) {
-            clearTimeout(timer);
-            resolve(m[0]);
-          }
+        let settled = false;
+        let tail = '';
+        const finish = (fn, val) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          fn(val);
         };
-        proc.stdout.on('data', onData);
-        proc.stderr.on('data', onData);
-        proc.on('exit', () => {
-          PHONE.on = false;
-          PHONE.url = '';
-          PHONE.proc = null;
+        const timer = setTimeout(() => finish(reject, new Error('隧道启动超时(25s)，请检查网络后重试')), 25_000);
+        const onData = (buf) => {
+          const chunk = String(buf || '');
+          const combined = tail + chunk;
+          if (provider === 'cloudflared') {
+            if (/Registered tunnel connection/i.test(chunk)) {
+              PHONE.edgeReady = true;
+              PHONE.edgeError = '';
+              storage.log('🌐 Cloudflare 边缘隧道已建立连接');
+            }
+            if (/\bERR\b|status 429/i.test(chunk)) {
+              const errLine = chunk.split(/\r?\n/).find((l) => /\bERR\b|status 429/i.test(l));
+              if (errLine) {
+                PHONE.edgeError = errLine.trim().slice(0, 140);
+                storage.log('⚠️ cloudflared:', PHONE.edgeError);
+              }
+            }
+          }
+          // 先在完整 chunk/combined 上匹配 URL，防止 localhost.run 紧跟 8KB 字符画二维码把开头 URL 裁掉
+          const m = urlRe.exec(chunk) || urlRe.exec(combined);
+          tail = combined.slice(-800);
+          if (m) finish(resolve, m[0]);
+        };
+        proc.stdout?.on('data', onData);
+        proc.stderr?.on('data', onData);
+        proc.on('error', (err) => finish(reject, new Error(`启动 ${provider} 隧道失败: ${err.message}`)));
+        proc.on('exit', (code) => {
+          if (!settled) {
+            const hint = tail.trim().split(/\r?\n/).slice(-2).join(' | ').slice(0, 160);
+            finish(reject, new Error(`隧道进程提前退出(code=${code})${hint ? ': ' + hint : ''}`));
+          } else if (PHONE.on) {
+            sessions.clear();
+            PHONE.on = false;
+            PHONE.url = '';
+            PHONE.edgeReady = false;
+            PHONE.proc = null;
+            PHONE.pairCode = '';
+            PHONE.pairExpire = 0;
+            storage.log(`📱 手机隧道已断开(code=${code})，需要时请重新开启`);
+          }
         });
       });
       PHONE.on = true;
       PHONE.url = url;
-      storage.log(`📱 手机访问已开启: ${url}`);
-      return { ok: true, on: true, url, pairCode: PHONE.pairCode, pairExpire: PHONE.pairExpire };
+      storage.log(`📱 手机访问已开启(${provider === 'ssh' ? 'localhost.run SSH' : 'Cloudflare'}): ${url}`);
+      return { ok: true, on: true, url, provider, edgeReady: PHONE.edgeReady, pairCode: PHONE.pairCode, expire: PHONE.pairExpire, pairExpire: PHONE.pairExpire };
     } catch (e) {
+      storage.log('⚠️ 手机访问启动失败:', e.message || String(e));
       phoneStop('启动失败');
       return { ok: false, error: e.message || String(e) };
     } finally {
@@ -235,22 +314,28 @@ export function createPhoneService({
     return {
       on: PHONE.on,
       url: PHONE.url,
+      provider: PHONE.provider,
+      edgeReady: PHONE.edgeReady,
+      edgeError: PHONE.edgeError,
       qr: qrDataUrl,
       pairCode: PHONE.pairCode,
+      expire: PHONE.pairExpire,
       pairExpire: PHONE.pairExpire,
+      paired: sessions.size,
       sessions: sessions.size,
       starting: PHONE.starting,
       restarts: PHONE.restarts,
     };
   }
 
-  // 本机专属手机管理路由（严禁暴露给远程会话）
+  // 本机专属手机管理路由（严禁暴露给远程会话；关隧道走 POST /api/phone/toggle 避免与远程停抢 POST /api/phone/stop 撞车）
   const phoneLocalRoutes = {
     'GET /api/phone/panel': async () => ({ ok: true, ...(await phonePanelData()) }),
-    'POST /api/phone/start': async () => phoneStart(),
+    'POST /api/phone/start': async (b) => phoneStart(b || {}),
     'POST /api/phone/newcode': async () => ({
       ok: true,
       pairCode: phoneNewPairCode(),
+      expire: PHONE.pairExpire,
       pairExpire: PHONE.pairExpire,
     }),
   };

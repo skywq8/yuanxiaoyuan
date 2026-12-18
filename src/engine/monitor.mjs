@@ -19,6 +19,8 @@ export function createMonitor({
   pushFn = async () => {},
   onActivitiesUpdated = () => {},
   sleepFn = defaultSleep,
+  calibrateClockFn = calibrateClock,
+  clockIntervalMs = 10 * 60_000,
 } = {}) {
   const scheduledGrabs = new Map(); // id -> { act, timer, atMs, preTimer, cancelled }
   const detailCache = new Map(); // id -> { cap, xf, zb, hdjssj, lng, lat, raw }
@@ -28,6 +30,7 @@ export function createMonitor({
   let activitiesCache = [];
   let monitorRunning = false;
   let pollTimer = null;
+  let clockTimer = null;
   let lastPollAt = 0;
 
   function shouldAutoGrab(a) {
@@ -80,7 +83,7 @@ export function createMonitor({
     const warmStart = Date.now();
     await Promise.race([
       Promise.allSettled([
-        calibrateClock({ tokenFn: storage.getToken, logFn: storage.log }),
+        calibrateClockFn({ tokenFn: storage.getToken, logFn: storage.log }),
         accountsManager ? accountsManager.buildAcctCache() : Promise.resolve([]),
       ]),
       sleepFn(3000),
@@ -176,6 +179,13 @@ export function createMonitor({
     monitorRunning = true;
     const ivSec = Math.max(8, Number(storage.cfg.pollIntervalSec) || 30);
     storage.log(`🟢 监控已启动（每 ${ivSec}s 轮询）`);
+    // 对齐原版 38b777a（2B）：启动监控即校准一次时钟，并每 10 分钟定时重校
+    Promise.resolve(calibrateClockFn({ tokenFn: storage.getToken, logFn: storage.log })).catch(() => {});
+    clockTimer = setInterval(
+      () => Promise.resolve(calibrateClockFn({ tokenFn: storage.getToken, logFn: storage.log })).catch(() => {}),
+      clockIntervalMs,
+    );
+    if (typeof clockTimer.unref === 'function') clockTimer.unref();
     monitorCycle().catch(() => {});
     pollTimer = setInterval(() => monitorCycle().catch(() => {}), ivSec * 1000);
     if (typeof pollTimer.unref === 'function') pollTimer.unref();
@@ -187,6 +197,10 @@ export function createMonitor({
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
+    }
+    if (clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
     }
     for (const entry of scheduledGrabs.values()) {
       if (entry.timer) clearTimeout(entry.timer);

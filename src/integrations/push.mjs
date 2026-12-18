@@ -3,7 +3,11 @@
  * 保持 8s 请求超时防 webhook 挂起拖住主流程
  */
 import crypto from 'crypto';
+import path from 'path';
+import { createRequire } from 'module';
 import { lanUrl } from '../core/storage.mjs';
+
+const require = createRequire(import.meta.url);
 
 /**
  * 创建推送服务
@@ -12,6 +16,7 @@ export function createPushService({
   storage,
   schoolApi = null,
   port = 8899,
+  appDir = process.cwd(),
   fetchImpl = globalThis.fetch,
 } = {}) {
   let qrTimer = null;
@@ -108,13 +113,40 @@ export function createPushService({
     return push('📖 控制台菜单', md);
   }
 
-  async function fetchQrDataUrl() {
-    if (!schoolApi) return null;
-    try {
-      const r = await schoolApi.api('/rjyYmt/getCode', { method: 'POST', body: {} });
-      if (r.json?.code === 1 && r.json.data) return String(r.json.data);
-    } catch { /* ignore */ }
+  function loadQrCode() {
+    for (const target of [path.join(appDir, 'node_modules/qrcode'), 'qrcode']) {
+      try {
+        return require(target);
+      } catch { /* 继续尝试下一个候选路径 */ }
+    }
     return null;
+  }
+
+  /**
+   * 拉取一码通原始内容并用 qrcode 生成 PNG dataUrl（严格对齐原版 POST /scholarXs/getQrCode）
+   */
+  async function fetchQrPayload() {
+    if (!schoolApi) return { ok: false, error: '未配置学校接口' };
+    try {
+      const r = await schoolApi.api('/scholarXs/getQrCode', { method: 'POST', body: {} });
+      if (r.json?.code === 1 && r.json.data) {
+        const data = String(r.json.data);
+        let dataUrl = '';
+        try {
+          const QR = loadQrCode();
+          if (QR) dataUrl = await QR.toDataURL(data, { width: 220, margin: 1 });
+        } catch { /* 无 qrcode 时退化返回原始内容 */ }
+        return { ok: true, data, dataUrl, ts: Date.now() };
+      }
+      return { ok: false, error: r.json?.message || r.err || '获取一码通失败' };
+    } catch (e) {
+      return { ok: false, error: e.message || '获取一码通异常' };
+    }
+  }
+
+  async function fetchQrDataUrl() {
+    const res = await fetchQrPayload();
+    return res.ok ? (res.dataUrl || res.data || null) : null;
   }
 
   async function pushQr(hint = '定时推送') {
@@ -149,6 +181,7 @@ export function createPushService({
   return {
     push,
     pushMenu,
+    fetchQrPayload,
     fetchQrDataUrl,
     pushQr,
     scheduleQrPush,

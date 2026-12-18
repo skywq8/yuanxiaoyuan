@@ -36,6 +36,9 @@ export function createCdpManager({
   ocrClient,
   cdpPort = CDP_PORT,
   sleepFn = defaultSleep,
+  ensureCdpBrowserFn = null,
+  cdpTargetsFn = null,
+  cdpConnectFn = null,
 } = {}) {
   let chromeChild = null;
   let flowBusy = false;
@@ -167,6 +170,198 @@ export function createCdpManager({
     return { zjh: acc.zjh, mm: decryptSecret(acc.mm, storage.log) };
   }
 
+  /**
+   * 统一的学工系统 CDP 填表 + OCR 自动登录核心（供主账号与子账号共同复用，消除双份实现漂移）
+   * 完整保留：入口卡片点击、他号残留 token 清理、隐私协议真实选中判断、页面报错提示日志与失败后点图刷新验证码
+   */
+  async function runStuLoginFlow({
+    zjh,
+    mm,
+    label = '主账号',
+    clearExisting = false,
+    budgetMs = 0,
+    maxAttempts = 6,
+    ocrFn = ocrClient?.ocr,
+    onSuccessToken = null,
+  } = {}) {
+    if (!zjh || !mm) return null;
+    const ensureBrowser = ensureCdpBrowserFn || ensureCdpBrowser;
+    const getTargets = cdpTargetsFn || cdpTargets;
+    const connectCdp = cdpConnectFn || cdpConnect;
+    const deadline = budgetMs > 0 ? Date.now() + budgetMs : 0;
+
+    for (const mode of ['headless', 'headed']) {
+      if (deadline && Date.now() > deadline) {
+        storage.log(`⏳ ${label} 登录预算耗尽, 放弃本轮(稍后会再试)`);
+        return null;
+      }
+      try {
+        let targets = await ensureBrowser(cdpPort, mode === 'headless', mode === 'headed');
+        let page = targets.find((x) => x.type === 'page' && /xg\.tjise\.edu\.cn/.test(x.url));
+        if (!page) {
+          await fetch(`http://127.0.0.1:${cdpPort}/json/new?` + encodeURIComponent(STU), { method: 'PUT' }).catch(() => {});
+          await sleepFn(4000);
+          targets = (await getTargets(cdpPort)) || [];
+          page = targets.find((x) => x.type === 'page' && /xg\.tjise\.edu\.cn/.test(x.url));
+        }
+        if (!page) throw new Error('无法打开学工页面');
+
+        const cdp = await connectCdp(page.webSocketDebuggerUrl);
+        try {
+          if (!clearExisting) {
+            const pre = await cdp.eval('localStorage.getItem("xgUniToken") || ""');
+            const preTk = String(pre?.result?.result?.value || '');
+            if (preTk) {
+              const info = await schoolApi.whoami(preTk);
+              if (info && info.xh === zjh) {
+                if (typeof onSuccessToken === 'function') onSuccessToken(preTk, info, true);
+                return info;
+              }
+              if (info) {
+                storage.log(`检测到其他账号(${info.xh})登录态, 清除后为 ${label}(${zjh}) 重新登录`);
+                await cdp.eval('localStorage.removeItem("xgUniToken");1');
+              }
+            }
+          } else {
+            await cdp.eval('try{localStorage.removeItem("xgUniToken")}catch(e){};1');
+          }
+
+          // 跳转登录页并处理「重新登录」弹窗与「本校学生在线登录」卡片（uni-app 需真实坐标事件）
+          try {
+            await cdp.eval(`(async()=>{
+              if(!/#\\/mainPages\\/login/.test(location.href)){
+                location.href=${JSON.stringify(STU + '#/mainPages/login?userType=2')};
+                await new Promise(r=>setTimeout(r,3000));
+              }
+              for(let w=0;w<12;w++){
+                await new Promise(r=>setTimeout(r,900));
+                const reBtn=[...document.querySelectorAll('uni-button,button,a,div')]
+                  .filter(e=>e.offsetParent!==null&&/重新登录/.test(e.innerText||'')&&e.innerText.trim().length<10).pop();
+                if(reBtn){reBtn.click();await new Promise(r=>setTimeout(r,1200));}
+                const stuBtn=[...document.querySelectorAll('uni-button,button,a,div')]
+                  .filter(e=>e.offsetParent!==null&&/本校学生在线登录/.test(e.innerText||''))
+                  .sort((a,b)=>a.innerText.length-b.innerText.length)[0];
+                if(stuBtn){
+                  const rect=stuBtn.getBoundingClientRect();
+                  const cx=rect.x+rect.width/2, cy=rect.y+rect.height/2;
+                  const el=document.elementFromPoint(cx,cy)||stuBtn;
+                  const ev={bubbles:true,cancelable:true,clientX:cx,clientY:cy,view:window,detail:1};
+                  el.dispatchEvent(new MouseEvent('mousedown',ev));
+                  el.dispatchEvent(new MouseEvent('mouseup',ev));
+                  el.dispatchEvent(new MouseEvent('click',ev));
+                  stuBtn.dispatchEvent(new MouseEvent('click',ev));
+                  await new Promise(r=>setTimeout(r,3000));
+                }
+                const ins=[...document.querySelectorAll('input')].filter(i=>i.offsetParent!==null).length;
+                if(ins>=3) break;
+              }
+              return 'ready';
+            })()`);
+          } catch { /* 页面跳转导致执行上下文重建属正常现象，后续轮询接管 */ }
+          await sleepFn(2000);
+
+          for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            if (deadline && Date.now() > deadline) return null;
+            let st = null;
+            for (let i = 0; i < 20; i++) {
+              const r = await cdp.eval(`JSON.stringify((()=>{
+                try{
+                  const is=[...document.querySelectorAll('input.uni-input-input')];
+                  const img=[...document.querySelectorAll('img')].filter(e=>e.src&&e.src.startsWith('data:image/png')&&e.src.length>2000&&e.width>=e.height*1.8).pop();
+                  return {url:location.href,n:is.length,cap:img?img.src:'',tk:localStorage.getItem('xgUniToken')||''};
+                }catch(e){return {url:location.href,n:0,cap:'',tk:''}}
+              })())`);
+              st = JSON.parse(r?.result?.result?.value || '{}');
+              if (st.tk) {
+                const info = await schoolApi.whoami(st.tk);
+                if (info && info.xh === zjh) {
+                  if (typeof onSuccessToken === 'function') onSuccessToken(st.tk, info, true);
+                  return info;
+                }
+                if (info) {
+                  storage.log(`  ${label}: 检测到其他账号(${info.xh})登录态, 清除后重新登录`);
+                  await cdp.eval('localStorage.removeItem("xgUniToken");location.reload();');
+                  await sleepFn(4000);
+                  continue;
+                }
+              }
+              if ((st.url || '').includes('login') && st.n >= 3 && st.cap) break;
+              await sleepFn(700);
+            }
+            if (!st || !st.cap || !ocrFn) {
+              storage.log(`  ${label}第${attempt}次: 登录表单或验证码未就绪, 重试`);
+              await sleepFn(1200);
+              continue;
+            }
+
+            const code = (await ocrFn(Buffer.from(st.cap.split(',')[1], 'base64'))).toUpperCase();
+            storage.log(`  ${label}第${attempt}次: 验证码 = ${code[0] || '*'}**${code.slice(-1)}`);
+            await cdp.eval(`(async()=>{
+              const set=(inp,val)=>{
+                try{inp.focus();}catch(e){}
+                const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+                s.call(inp,val);
+                inp.dispatchEvent(new Event('input',{bubbles:true}));
+                inp.dispatchEvent(new Event('change',{bubbles:true}));
+                inp.dispatchEvent(new Event('blur',{bubbles:true}));
+              };
+              const vis=[...document.querySelectorAll('input.uni-input-input')].filter(e=>e.offsetParent!==null);
+              const is=vis.length>=3?vis:[...document.querySelectorAll('input.uni-input-input')];
+              if(is.length>=3){set(is[0],${JSON.stringify(zjh)});set(is[1],${JSON.stringify(mm)});set(is[2],${JSON.stringify(code)});}
+              const cb=document.querySelector('.uni-checkbox-input');
+              const cbInp=document.querySelector('uni-checkbox input[type="checkbox"]');
+              const checked=Boolean((cb&&cb.classList.contains('uni-checkbox-input-checked'))||(cbInp&&cbInp.checked));
+              if(cb&&!checked) cb.click();
+              await new Promise(r=>setTimeout(r,180));
+              const btn=[...document.querySelectorAll('uni-button')].find(e=>e.innerText.includes('登录'));
+              if(btn) btn.click();
+              return 'ok';
+            })()`);
+
+            for (let w = 0; w < 10; w++) {
+              await sleepFn(800);
+              const res = await cdp.eval('JSON.stringify({url:location.href,tk:localStorage.getItem("xgUniToken")||"",tail:(document.body&&document.body.innerText||"").slice(-120)})');
+              const o = JSON.parse(res?.result?.result?.value || '{}');
+              if (o.tk) {
+                const info = await schoolApi.whoami(o.tk);
+                if (info && info.xh === zjh) {
+                  if (typeof onSuccessToken === 'function') onSuccessToken(o.tk, info, false);
+                  return info;
+                }
+                if (info) break;
+              }
+              // 剥离登录页底部固定静态文案后再匹配真实错误提示，避免把「我已阅读并同意《隐私协议》」误判为报错
+              const cleanTail = String(o.tail || '')
+                .replace(/我已阅读并同意\s*《?隐私协议》?/g, '')
+                .replace(/学生登录|立即登录|记住密码|忘记密码/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+              if (/验证码|密码|账号|请填写|勾选|失败|错误|不正确|过期/.test(cleanTail) && w >= 4) {
+                storage.log(`  ${label}页面提示:`, cleanTail.slice(-80));
+                break;
+              }
+            }
+
+            // 本轮未成功时点击验证码刷新并等待新图出现，避免下轮重复识别旧图
+            await cdp.eval('(()=>{const img=[...document.querySelectorAll("img")].filter(e=>e.src&&e.src.startsWith("data:image/png")&&e.src.length>2000&&e.width>=e.height*1.8).pop();if(img)img.click();return img?1:0})()');
+            const oldCap = st.cap;
+            for (let i = 0; i < 10; i++) {
+              await sleepFn(400);
+              const r = await cdp.eval('JSON.stringify((()=>{const img=[...document.querySelectorAll("img")].filter(e=>e.src&&e.src.startsWith("data:image/png")&&e.src.length>2000&&e.width>=e.height*1.8).pop();return img?img.src:""})())');
+              const nv = JSON.parse(r?.result?.result?.value || '""');
+              if (nv && nv !== oldCap) break;
+            }
+          }
+        } finally {
+          cdp.close();
+        }
+      } catch (e) {
+        storage.log(`${label}自动登录(${mode})异常:`, e.message);
+      }
+    }
+    return null;
+  }
+
   async function autoLogin() {
     return withLoginFlow(() => autoLoginInner());
   }
@@ -176,83 +371,26 @@ export function createCdpManager({
     if (!acc || !acc.mm) throw new Error('未保存主账号密码，请在「设置 → 登录与账号」填写');
     storage.log(`🔑 开始主账号自动登录: ${acc.zjh}`);
 
-    for (const mode of ['headless', 'headed']) {
-      try {
-        let targets = await ensureCdpBrowser(cdpPort, mode === 'headless', mode === 'headed');
-        let page = targets.find((x) => x.type === 'page' && /xg\.tjise\.edu\.cn/.test(x.url));
-        if (!page) {
-          await fetch(`http://127.0.0.1:${cdpPort}/json/new?` + encodeURIComponent(STU), { method: 'PUT' }).catch(() => {});
-          await sleepFn(4000);
-          targets = (await cdpTargets(cdpPort)) || [];
-          page = targets.find((x) => x.type === 'page' && /xg\.tjise\.edu\.cn/.test(x.url));
-        }
-        if (!page) throw new Error('无法打开学工页面');
-
-        const cdp = await cdpConnect(page.webSocketDebuggerUrl);
-        try {
-          // 优先检查浏览器是否已有有效 token
-          const pre = await cdp.eval('localStorage.getItem("xgUniToken") || ""');
-          const preTk = String(pre?.result?.result?.value || '');
-          if (preTk) {
-            const info = await schoolApi.whoami(preTk);
-            if (info) {
-              storage.setToken(preTk);
-              storage.log(`✅ 复用浏览器登录态: ${info.xm || info.xh}`);
-              return info;
-            }
+    const info = await runStuLoginFlow({
+      zjh: acc.zjh,
+      mm: acc.mm,
+      label: '主账号',
+      clearExisting: false,
+      maxAttempts: 6,
+      ocrFn: ocrClient?.ocr,
+      onSuccessToken: (tk, userInfo, reused) => {
+        storage.setToken(tk);
+        if (reused) {
+          storage.log(`✅ 复用浏览器登录态: ${userInfo.xm || userInfo.xh}`);
+        } else {
+          storage.log(`✅ 主账号登录成功: ${userInfo.xm || userInfo.xh}`);
+          if (typeof storage.addHistory === 'function') {
+            storage.addHistory('login', `🔑 全自动登录成功 (${userInfo.xh} ${userInfo.xm || ''})`);
           }
-
-          await cdp.eval(`if(!/#\\/mainPages\\/login/.test(location.href)) location.href=${JSON.stringify(STU + '#/mainPages/login?userType=2')}`);
-          await sleepFn(3000);
-
-          for (let attempt = 1; attempt <= 5; attempt++) {
-            const r = await cdp.eval(`JSON.stringify((()=>{
-              const is=[...document.querySelectorAll('input.uni-input-input')];
-              const img=[...document.querySelectorAll('img')].filter(e=>e.src&&e.src.startsWith('data:image/png')&&e.src.length>2000&&e.width>=e.height*1.8).pop();
-              return {n:is.length,cap:img?img.src:'',tk:localStorage.getItem('xgUniToken')||''};
-            })())`);
-            const st = JSON.parse(r?.result?.result?.value || '{}');
-            if (st.tk) {
-              const info = await schoolApi.whoami(st.tk);
-              if (info) {
-                storage.setToken(st.tk);
-                return info;
-              }
-            }
-            if (!st.cap || !ocrClient) {
-              await sleepFn(1200);
-              continue;
-            }
-            const code = (await ocrClient.ocr(Buffer.from(st.cap.split(',')[1], 'base64'))).toUpperCase();
-            storage.log(`  主账号第${attempt}次: 验证码 = ${code[0] || '*'}**${code.slice(-1)}`);
-            await cdp.eval(`(()=>{
-              const set=(inp,val)=>{const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(inp,val);inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))};
-              const is=[...document.querySelectorAll('input.uni-input-input')];
-              if(is.length>=3){set(is[0],${JSON.stringify(acc.zjh)});set(is[1],${JSON.stringify(acc.mm)});set(is[2],${JSON.stringify(code)});}
-              const cb=document.querySelector('.uni-checkbox-input');if(cb&&!window.__cbTicked){cb.click();window.__cbTicked=true}
-              const btn=[...document.querySelectorAll('uni-button')].find(e=>e.innerText.includes('登录'));if(btn)btn.click();
-            })()`);
-            for (let w = 0; w < 10; w++) {
-              await sleepFn(800);
-              const res = await cdp.eval('localStorage.getItem("xgUniToken") || ""');
-              const tk = String(res?.result?.result?.value || '');
-              if (tk) {
-                const info = await schoolApi.whoami(tk);
-                if (info) {
-                  storage.setToken(tk);
-                  storage.log(`✅ 主账号登录成功: ${info.xm || info.xh}`);
-                  return info;
-                }
-              }
-            }
-          }
-        } finally {
-          cdp.close();
         }
-      } catch (e) {
-        storage.log(`自动登录(${mode})异常:`, e.message);
-      }
-    }
+      },
+    });
+    if (info) return info;
     throw new Error('自动登录失败，请检查账号密码或打开可见浏览器手动登录');
   }
 
@@ -272,6 +410,7 @@ export function createCdpManager({
     cdpBrowserClose,
     cdpConnect,
     ensureCdpBrowser,
+    runStuLoginFlow,
     autoLogin,
     closeBrowserChild,
   };

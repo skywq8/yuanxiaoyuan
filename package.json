@@ -5,5 +5,8 @@
   "type": "module",
   "dependencies": {
     "qrcode": "^1.5.4"
+  },
+  "optionalDependencies": {
+    "@larksuiteoapi/node-sdk": "^1.76.0"
   }
 }

@@ -81,11 +81,14 @@ for (const file of walkFiles(ROOT)) {
   }
 }
 
-// 4. package.json 依赖白名单检查
+// 4. package.json 依赖白名单检查（同时校验 dependencies 与 optionalDependencies）
 const pkgPath = path.join(ROOT, 'package.json');
 if (fs.existsSync(pkgPath)) {
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  const deps = Object.keys(pkg.dependencies || {});
+  const deps = [
+    ...Object.keys(pkg.dependencies || {}),
+    ...Object.keys(pkg.optionalDependencies || {}),
+  ];
   const allowed = new Set(BASELINE.allowedDependencies || []);
   for (const dep of deps) {
     if (!allowed.has(dep)) {

@@ -8,11 +8,11 @@ import http from 'http';
 import path from 'path';
 import { getClockCalibratedAt, getClockOffset, calibrateClock } from '../core/clock.mjs';
 import { encryptSecret, decryptSecret, stripTags } from '../core/security.mjs';
-import { isMask, lanUrl } from '../core/storage.mjs';
+import { DEFAULT_CFG, isMask, lanUrl } from '../core/storage.mjs';
 import { STU } from '../school/api.mjs';
 import { createPhoneService, DENIED_REMOTE } from './phone.mjs';
 import { createCampusRoutes } from './routes-campus.mjs';
-import { buildDiagnosticBundle } from './diagnostic.mjs';
+import { buildDiagnosticBundle, buildPrecheck, buildSysinfo } from './diagnostic.mjs';
 
 /**
  * 创建 HTTP 服务器
@@ -39,6 +39,11 @@ export function createHttpServer({
   } = deps;
 
   const bootId = 'b' + Date.now().toString(36);
+  let appVersion = '1.0.0';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(appDir, 'package.json'), 'utf8'));
+    if (pkg?.version) appVersion = String(pkg.version);
+  } catch { /* ignore */ }
   let statsCache = null;
 
   async function getReport() {
@@ -57,15 +62,15 @@ export function createHttpServer({
     try {
       const r = await schoolApi.api('/rjySjcj/detail', { method: 'POST', body: { xq, xn, xh }, tk });
       const d = r.json?.data || {};
-      // 保留现有映射，待 Phase 2 实机核实后再调整
+      // 已于学校「二课成绩单」与「学分申请」实机交叉核实官方 8 维中文名称
       const names = {
-        sxcz: '实践操作',
-        sjxx: '思想修行',
+        sxcz: '思想成长',
+        sjxx: '实践学习',
         jycy: '就业创业',
-        sswh: '社团文化',
+        sswh: '宿舍文化',
         ydjk: '运动健康',
-        jshj: '技术活动',
-        zttg: '主题活动',
+        jshj: '竞赛获奖',
+        zttg: '主题投稿',
         xqzj: '学期总结',
       };
       out.modules = Object.keys(names).map((k) => ({ key: k, name: names[k], val: parseFloat(d[k]) || 0, grade: d[k + 'Jg'] || '-' }));
@@ -252,20 +257,15 @@ export function createHttpServer({
     'POST /api/test-push': async () => ({ ok: await pushService.push('🤖 元小元控制台', '测试消息: 通道畅通! 新活动/报名提醒/抢报结果会推到这里。') }),
     'POST /api/feishu-check': async () => feishuBot.checkFeishuApp(),
 
-    'GET /api/precheck': async () => {
-      const user = await schoolApi.whoami();
-      const ocrOk = await ocrClient.hasOcr();
-      return {
-        ok: true,
-        items: [
-          { label: '登录态', ok: Boolean(user), detail: user ? user.xm : '未登录' },
-          { label: '时钟校准', ok: getClockCalibratedAt() > 0, detail: getClockCalibratedAt() ? `偏差 ${getClockOffset()}ms` : '未校准' },
-          { label: 'OCR 验证码', ok: ocrOk, detail: ocrOk ? '就绪' : '不可用' },
-          { label: '监控状态', ok: monitor.isRunning(), detail: monitor.isRunning() ? '运行中' : '未启动' },
-          { label: '推送通道', ok: Boolean(storage.cfg.webhookUrl), detail: storage.cfg.webhookUrl ? storage.cfg.webhookType : '未配置' },
-        ],
-      };
-    },
+    'GET /api/precheck': async () => buildPrecheck({
+      storage,
+      schoolApi,
+      monitor,
+      ocrClient,
+      clockOffset: getClockOffset(),
+      clockCalibratedAt: getClockCalibratedAt(),
+      stripTagsFn: stripTags,
+    }),
 
     'POST /api/refresh': async () => {
       const list = await monitor.refreshActivities();
@@ -389,6 +389,13 @@ export function createHttpServer({
         if (a) { a.enabled = a.enabled === false; storage.saveCfg(); accountsManager.invalidateAcctCache(); }
         return { ok: true };
       }
+      if (b?.action === 'retry') {
+        const a = list.find((x) => x.zjh === b.zjh);
+        if (!a) return { ok: false, error: '该学号不存在' };
+        accountsManager.invalidateAcctCache();
+        accountsManager.loginSubAccount(a).then(() => accountsManager.buildAcctCache()).catch(() => {});
+        return { ok: true };
+      }
       return { ok: false, error: '未知操作' };
     },
     'POST /api/config': async (b) => {
@@ -410,17 +417,26 @@ export function createHttpServer({
       return { ok: true, data: out };
     },
     'POST /api/config/import': async (b) => {
-      const data = b?.data || b;
-      if (!data || typeof data !== 'object') return { ok: false, error: '无效配置 JSON' };
-      for (const [k, v] of Object.entries(data)) {
-        if (['idaasPwd', 'feishuAppSecret', 'secret', 'accounts'].includes(k)) continue;
+      // 3A 加固：拒绝数组载荷、仅允许 DEFAULT_CFG 已知非敏感键，显式拦截原型链污染键
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return { ok: false, error: '无效配置 JSON' };
+      const raw = Object.hasOwn(b, 'cfg') ? b.cfg : (Object.hasOwn(b, 'data') ? b.data : b);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: '无效配置 JSON' };
+      const candidate = Object.hasOwn(raw, 'data') ? raw.data : raw;
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false, error: '无效配置 JSON' };
+      const skip = new Set(['idaasPwd', 'feishuAppSecret', 'secret', 'accounts', '__proto__', 'constructor', 'prototype']);
+      for (const [k, v] of Object.entries(candidate)) {
+        if (!Object.hasOwn(candidate, k) || skip.has(k) || !Object.hasOwn(DEFAULT_CFG, k) || isMask(v)) continue;
         storage.cfg[k] = v;
       }
       storage.saveCfg();
-      return { ok: true };
+      return { ok: true, msg: '配置已导入（密码等敏感字段未覆盖）' };
     },
-    'POST /api/qrcode': async () => ({ ok: true, data: await pushService.fetchQrDataUrl() }),
-    'GET /api/qrcode': async () => ({ ok: true, data: await pushService.fetchQrDataUrl() }),
+    'POST /api/qrcode': async () => (typeof pushService.fetchQrPayload === 'function'
+      ? pushService.fetchQrPayload()
+      : { ok: true, data: await pushService.fetchQrDataUrl(), dataUrl: '', ts: Date.now() }),
+    'GET /api/qrcode': async () => (typeof pushService.fetchQrPayload === 'function'
+      ? pushService.fetchQrPayload()
+      : { ok: true, data: await pushService.fetchQrDataUrl(), dataUrl: '', ts: Date.now() }),
     'POST /api/xk/capture': async (b) => idaasUrp.setXkCapture(Boolean(b?.on)),
     'GET /api/xk/status': async () => idaasUrp.getXkStatus(),
     'POST /api/xk/courses': async (b) => {
@@ -441,17 +457,19 @@ export function createHttpServer({
         clockOffset: getClockOffset(),
         clockCalibratedAt: getClockCalibratedAt(),
         routeCount: Object.keys(routes).length,
-        appVersion: 'phase2',
+        appVersion,
       }),
     }),
-    'GET /api/sysinfo': async () => ({
-      ok: true,
-      node: process.versions.node,
-      platform: process.platform,
-      dataDir: storage.dataDir,
-      clock: { offsetMs: getClockOffset(), calibratedAt: getClockCalibratedAt() },
-      wsOk: typeof WebSocket !== 'undefined',
-      uptimeSec: Math.round(process.uptime()),
+    'GET /api/sysinfo': async () => buildSysinfo({
+      fsModule: fs,
+      storage,
+      monitor,
+      grabEngine,
+      feishuBot,
+      ocrClient,
+      phoneService,
+      clockOffset: getClockOffset(),
+      clockCalibratedAt: getClockCalibratedAt(),
     }),
     'POST /api/phone/toggle': async (b) => {
       if (b?.on === false || (b?.on === undefined && phoneService.PHONE.on)) {
@@ -460,7 +478,6 @@ export function createHttpServer({
       }
       return phoneService.phoneStart();
     },
-    'POST /api/phone/new-code': async () => ({ ok: true, pairCode: phoneService.phoneNewPairCode(), pairExpire: phoneService.PHONE.pairExpire }),
     'POST /api/shutdown': async () => {
       setTimeout(() => onShutdown(), 200);
       return { ok: true };
